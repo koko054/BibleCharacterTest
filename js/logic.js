@@ -141,14 +141,24 @@ export function bestAndWorst(members, s = DEFAULT_SETTINGS) {
   return { best, worst };
 }
 
-export function encodeTeam(members) {
-  return 'team=' + members.map(m => `${encodeURIComponent(m.name)}:${m.type}`).join(',');
+// 링크 형식: team=이름:유형,이름:유형[&name=조이름] (조 이름이 없으면 예전 형식 그대로)
+export function encodeTeam(members, teamName = '') {
+  const base = 'team=' + members.map(m => `${encodeURIComponent(m.name)}:${m.type}`).join(',');
+  const t = String(teamName || '').trim();
+  return t ? `${base}&name=${encodeURIComponent(t)}` : base;
+}
+
+export function decodeTeamName(hash) {
+  const s = String(hash || '').replace(/^#/, '');
+  const k = s.indexOf('&name=');
+  if (!s.startsWith('team=') || k < 0) return '';
+  try { return decodeURIComponent(s.slice(k + 6)).trim(); } catch { return ''; }
 }
 
 export function decodeTeam(hash) {
   const s = String(hash || '').replace(/^#/, '');
   if (!s.startsWith('team=')) return [];
-  const body = s.slice(5);
+  const body = s.slice(5).split('&')[0];
   if (!body) return [];
   const out = [];
   for (const part of body.split(',')) {

@@ -1,7 +1,7 @@
 import {
   TYPES, TEMP_ORDER, scoreAnswers, parseType, temperament, pairScore, grade, topMatches,
   pairKey, teamScore, teamType, missingTemps, axisCounts, axisComments, bestAndWorst,
-  encodeTeam, decodeTeam, subType
+  encodeTeam, decodeTeam, decodeTeamName, subType
 } from './logic.js';
 import { CONTENT_FILES, parseSources, chooseContent } from './content.js';
 
@@ -175,9 +175,10 @@ function hasBatchim(word) {
 }
 
 /* ---------- 우리 조 궁합 ---------- */
-function openTeam(fromHash) {
+function openTeam(fromHash, teamName = '') {
   if (fromHash) {
     members = fromHash.slice(0, MAX_MEMBERS);
+    $('team-name').value = teamName.slice(0, 20);
   } else if (!members.length) {
     const mine = getMine();
     members = [{ name: '', type: mine || '' }, { name: '', type: '' }];
@@ -210,7 +211,7 @@ function renderTeam() {
     .map((m, i) => ({ name: displayName(m, i), type: m.type }))
     .filter(m => m.type);
   const hashed = members.filter(m => m.type).map(m => ({ name: m.name.trim(), type: m.type }));
-  history.replaceState(null, '', hashed.length ? `${baseUrl()}#${encodeTeam(hashed)}` : baseUrl());
+  history.replaceState(null, '', hashed.length ? `${baseUrl()}#${encodeTeam(hashed, $('team-name').value)}` : baseUrl());
 
   const enough = active.length >= 2;
   $('team-empty').hidden = enough;
@@ -331,7 +332,7 @@ function bind() {
 /* ---------- 시작 라우팅 ---------- */
 function route() {
   const fromHash = decodeTeam(location.hash);
-  if (fromHash.length) { openTeam(fromHash); return; }
+  if (fromHash.length) { openTeam(fromHash, decodeTeamName(location.hash)); return; }
   const shared = parseType(new URLSearchParams(location.search).get('type'));
   if (shared) {
     const mine = shared === getMine();

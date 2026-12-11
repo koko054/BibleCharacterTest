@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   TYPES, scoreAnswers, parseType, temperament, pairScore, grade, topMatches,
   pairKey, teamScore, teamType, missingTemps, axisCounts, axisComments,
-  bestAndWorst, encodeTeam, decodeTeam, subType
+  bestAndWorst, encodeTeam, decodeTeam, decodeTeamName, subType
 } from '../js/logic.js';
 import { DEFAULT_SETTINGS } from '../js/content.js';
 
@@ -174,4 +174,20 @@ test('decodeTeam skips invalid entries', () => {
   assert.deepEqual(decodeTeam('team=a:XXXX,b:ISTJ'), [{ name: 'b', type: 'ISTJ' }]);
   assert.deepEqual(decodeTeam(''), []);
   assert.deepEqual(decodeTeam('garbage'), []);
+});
+
+test('team link carries the team name', () => {
+  const m = [{ name: '민수', type: 'ENFP' }, { name: '지연', type: 'ISTJ' }];
+  const h = encodeTeam(m, '3조 & 사랑방, #1');
+  assert.deepEqual(decodeTeam(h), m);
+  assert.equal(decodeTeamName(h), '3조 & 사랑방, #1');
+  assert.equal(decodeTeamName('#' + h), '3조 & 사랑방, #1');
+});
+
+test('team link without a name stays in the old format', () => {
+  const m = [{ name: 'a', type: 'ENFP' }];
+  assert.equal(encodeTeam(m), 'team=a:ENFP');
+  assert.equal(encodeTeam(m, '  '), 'team=a:ENFP');
+  assert.equal(decodeTeamName('team=a:ENFP'), '');
+  assert.equal(decodeTeamName('team=a:ENFP&name=%E0%A4%A'), '');
 });
