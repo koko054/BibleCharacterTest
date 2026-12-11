@@ -149,17 +149,94 @@ export function bestAndWorst(members, s = DEFAULT_SETTINGS) {
 }
 
 // 링크 형식: team=이름:유형,이름:유형[&name=조이름] (조 이름이 없으면 예전 형식 그대로)
-export function encodeTeam(members, teamName = '') {
+// 그라운드 룰이 있으면 &rules=<encodeRules 값> 이 뒤에 붙는다 (base64url 이라 추가 인코딩 없음)
+export function encodeTeam(members, teamName = '', rulesValue = '') {
   const base = 'team=' + members.map(m => `${encodeURIComponent(m.name)}:${m.type}`).join(',');
   const t = String(teamName || '').trim();
-  return t ? `${base}&name=${encodeURIComponent(t)}` : base;
+  const named = t ? `${base}&name=${encodeURIComponent(t)}` : base;
+  return rulesValue ? `${named}&rules=${rulesValue}` : named;
+}
+
+// 링크 뒤의 &key=값 하나를 꺼낸다 (값은 다음 & 전까지)
+function hashParam(hash, key) {
+  const s = String(hash || '').replace(/^#/, '');
+  if (!s.startsWith('team=')) return null;
+  const k = s.indexOf(`&${key}=`);
+  if (k < 0) return null;
+  const rest = s.slice(k + key.length + 2);
+  const end = rest.indexOf('&');
+  return end < 0 ? rest : rest.slice(0, end);
 }
 
 export function decodeTeamName(hash) {
-  const s = String(hash || '').replace(/^#/, '');
-  const k = s.indexOf('&name=');
-  if (!s.startsWith('team=') || k < 0) return '';
-  try { return decodeURIComponent(s.slice(k + 6)).trim(); } catch { return ''; }
+  const v = hashParam(hash, 'name');
+  if (v === null) return '';
+  try { return decodeURIComponent(v).trim(); } catch { return ''; }
+}
+
+export function decodeTeamRulesValue(hash) {
+  return hashParam(hash, 'rules') || '';
+}
+
+/* ---------- 그라운드 룰 (조 링크의 &rules=) ---------- */
+// 값 = 'z' + base64url(deflate-raw(UTF-8 JSON)), 압축을 못 하는 브라우저면 'u' + base64url(UTF-8 JSON)
+export const RULE_KEYS = ['goal', 'meet', 'secret', 'prayer', 'disagree', 'hurt', 'absent', 'own'];
+export const RULE_MAX = 200;
+export const ROLE_MAX = 40;
+
+const clip = (s, max) => [...String(s ?? '')].slice(0, max).join('');
+
+function cleanRules(r) {
+  const out = { v: 1 };
+  for (const k of RULE_KEYS) {
+    const v = clip(r?.[k], RULE_MAX);
+    if (v.trim()) out[k] = v;
+  }
+  const roles = Array.isArray(r?.roles) ? r.roles.map(x => clip(typeof x === 'string' ? x : '', ROLE_MAX)) : [];
+  if (roles.some(x => x.trim())) out.roles = roles;
+  return out;
+}
+
+const toB64url = bytes => {
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+};
+const fromB64url = s => {
+  const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(bin, c => c.charCodeAt(0));
+};
+const pipe = async (bytes, stream) =>
+  new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+
+export async function encodeRules(rules) {
+  const clean = cleanRules(rules);
+  if (Object.keys(clean).length === 1) return '';
+  const bytes = new TextEncoder().encode(JSON.stringify(clean));
+  if (typeof CompressionStream === 'undefined') return 'u' + toB64url(bytes);
+  return 'z' + toB64url(await pipe(bytes, new CompressionStream('deflate-raw')));
+}
+
+export async function decodeRules(value) {
+  try {
+    const s = String(value || '');
+    if (!/^[zu][A-Za-z0-9_-]+$/.test(s)) return null;
+    let bytes = fromB64url(s.slice(1));
+    if (s[0] === 'z') bytes = await pipe(bytes, new DecompressionStream('deflate-raw'));
+    const obj = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
+    return cleanRules(obj);
+  } catch {
+    return null;
+  }
+}
+
+// 추천 문구를 칸 끝에 붙인다. 이미 있으면 그대로, 최대 길이를 넘기면 붙이지 않음
+export function appendChip(text, chip, max = RULE_MAX) {
+  const t = String(text ?? '');
+  if (t.split('\n').some(line => line.trim() === chip)) return t;
+  const next = t.trim() ? `${t.replace(/\s+$/, '')}\n${chip}` : chip;
+  return [...next].length > max ? t : next;
 }
 
 export function decodeTeam(hash) {

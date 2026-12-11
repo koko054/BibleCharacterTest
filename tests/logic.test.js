@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {
   TYPES, scoreAnswers, parseType, cleanName, temperament, pairScore, grade, topMatches,
   pairKey, teamScore, teamType, missingTemps, axisCounts, axisComments,
-  bestAndWorst, encodeTeam, decodeTeam, decodeTeamName, subType
+  bestAndWorst, encodeTeam, decodeTeam, decodeTeamName, subType,
+  RULE_KEYS, RULE_MAX, ROLE_MAX, decodeTeamRulesValue, encodeRules, decodeRules, appendChip
 } from '../js/logic.js';
 import { DEFAULT_SETTINGS } from '../js/content.js';
 
@@ -213,4 +214,44 @@ test('cleanName trims, collapses spaces and caps at 12 chars', () => {
   assert.equal(cleanName('가나다라마바사아자차카타파하'), '가나다라마바사아자차카타');
   assert.equal(cleanName(null), '');
   assert.equal(cleanName(undefined), '');
+});
+
+test('team link keeps name and members when rules are appended', () => {
+  const m = [{ name: '도범', type: 'ENFP' }, { name: 'a&b', type: 'ISTJ' }];
+  const h = encodeTeam(m, '3조 & 사랑방, #1', 'zAbC-_');
+  assert.deepEqual(decodeTeam(h), m);
+  assert.equal(decodeTeamName(h), '3조 & 사랑방, #1');
+  assert.equal(decodeTeamRulesValue('#' + h), 'zAbC-_');
+  assert.equal(decodeTeamRulesValue(encodeTeam(m, '3조')), '');
+  assert.equal(encodeTeam(m, '', ''), encodeTeam(m));
+});
+
+test('rules round-trip through compression and drop empty fields', async () => {
+  const r = { goal: '1년 동안 끝까지 함께하기', meet: '', own: '칭찬\n밥', roles: ['간식', ''] };
+  const v = await encodeRules(r);
+  assert.match(v, /^[zu][A-Za-z0-9_-]+$/);
+  assert.deepEqual(await decodeRules(v), { v: 1, goal: r.goal, own: r.own, roles: ['간식', ''] });
+  assert.equal(await encodeRules({ goal: ' ', roles: ['', ''] }), '');
+});
+
+test('compressed rules are shorter than plain encoding for long text', async () => {
+  const long = Object.fromEntries(RULE_KEYS.map(k => [k, '나눔에서 들은 이야기는 조 밖에서 하지 않기\n'.repeat(3)]));
+  assert.ok((await encodeRules(long)).length < encodeURIComponent(JSON.stringify(long)).length / 2);
+});
+
+test('decodeRules returns null for broken values and clamps lengths', async () => {
+  assert.equal(await decodeRules('zNOT_VALID'), null);
+  assert.equal(await decodeRules('q123'), null);
+  assert.equal(await decodeRules(''), null);
+  const v = await encodeRules({ goal: '가'.repeat(500), roles: ['나'.repeat(99)] });
+  const d = await decodeRules(v);
+  assert.equal(d.goal.length, RULE_MAX);
+  assert.equal(d.roles[0].length, ROLE_MAX);
+});
+
+test('appendChip adds once, on a new line, within max', () => {
+  assert.equal(appendChip('', '간식'), '간식');
+  assert.equal(appendChip('간식', '찬양'), '간식\n찬양');
+  assert.equal(appendChip('간식\n찬양', '찬양'), '간식\n찬양');
+  assert.equal(appendChip('가'.repeat(199), '나나'), '가'.repeat(199));
 });
