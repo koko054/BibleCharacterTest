@@ -89,7 +89,7 @@ async function saveImage(el, filename) {
         // 또 번짐 없는 그림자(4px 4px 0)를 카드 안쪽에 검은 판으로 잘못 그림 → 그림자를 끔.
         const st = doc.createElement('style');
         st.textContent = '.stamp { animation: none !important; } '
-          + '#result-capture, #result-capture *, #team-capture, #team-capture * { box-shadow: none !important; }';
+          + '#result-capture, #result-capture *, #team-capture, #team-capture *, #rules-capture, #rules-capture * { box-shadow: none !important; }';
         doc.head.appendChild(st);
       },
     });
@@ -243,6 +243,7 @@ function goStep(n, scroll = true) {
     if (teamReady && Number(b.dataset.step) === step) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
   });
   document.querySelectorAll('#sc-team .step').forEach(el => { el.hidden = !teamReady || el.id !== `step-${step}`; });
+  if (teamReady && step === 4) renderRulesCard();
   if (scroll && teamReady) $('steps').scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
 
@@ -368,6 +369,37 @@ function renderRulesForm() {
   }).join('');
 }
 
+/* ---------- ④ 약속 카드 ---------- */
+const teamTitle = () => `${$('team-name').value.trim() || '우리 조'}의 약속`;
+
+// 채운 항목만 [제목, 내용] 으로. 역할은 '이름 — 역할' 줄들
+function filledRules() {
+  return RULES.fields.map(f => {
+    const text = f.key === 'roles'
+      ? members.map((m, i) => (m.type && (m.role || '').trim() ? `${displayName(m, i)} — ${m.role.trim()}` : '')).filter(Boolean).join('\n')
+      : (rules[f.key] || '').trim();
+    return { head: `${f.emoji} ${f.title}`, text };
+  }).filter(r => r.text);
+}
+
+function renderRulesCard() {
+  const filled = rulesFilled();
+  $('rules-none').hidden = filled;
+  $('rules-done').hidden = !filled;
+  if (!filled) return;
+  const typed = members.map((m, i) => ({ name: displayName(m, i), type: m.type })).filter(m => m.type);
+  const tt = TEAM_TYPES[teamType(typed.map(m => m.type))];
+  $('rc-title').textContent = `📌 ${teamTitle()}`;
+  $('rc-type').textContent = `${tt.emoji} ${tt.name}`;
+  $('rc-roster').innerHTML = typed.map(m => `<span>${CHARACTERS[m.type].emoji} ${esc(m.name)}</span>`).join('');
+  $('rc-list').innerHTML = filledRules().map(r => `<dt>${esc(r.head)}</dt><dd>${esc(r.text)}</dd>`).join('');
+}
+
+// 단톡방에 붙여 넣을 글
+function rulesText() {
+  return [`📌 ${teamTitle()}`, ...filledRules().map(r => `${r.head}\n${r.text}`), location.href].join('\n\n');
+}
+
 function rulesFilled() {
   return RULE_KEYS.some(k => (rules[k] || '').trim()) || members.some(m => m.type && (m.role || '').trim());
 }
@@ -452,6 +484,9 @@ function bind() {
     saveImage($('result-capture'), n ? `${n}-bible-animal.png` : 'my-bible-animal.png');
   };
   $('btn-copy-team').onclick = async () => { await flushUrl(); copyText(location.href, '조 링크를 복사했어요! 단톡방에 붙여 넣어 보세요.'); };
+  $('btn-copy-rules-text').onclick = async () => { await flushUrl(); copyText(rulesText(), '약속 글을 복사했어요! 단톡방에 붙여 넣어 보세요.'); };
+  $('btn-copy-rules-link').onclick = async () => { await flushUrl(); copyText(location.href, '약속 링크를 복사했어요!'); };
+  $('btn-save-rules').onclick = () => saveImage($('rules-capture'), 'our-group-rules.png');
   $('rules-form').addEventListener('input', e => {
     const t = e.target;
     if (t.dataset.rule) rules[t.dataset.rule] = t.value;

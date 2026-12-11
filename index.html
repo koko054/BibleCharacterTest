@@ -221,6 +221,31 @@
       <div class="step-nav"><button class="btn ghost" data-go="2">← 알아가기</button><button class="btn primary" data-go="4">약속 카드 보기 →</button></div>
     </div>
 
+    <!-- ④ 약속 카드 -->
+    <div class="step" id="step-4" hidden>
+      <div id="rules-none" class="empty">
+        아직 정한 약속이 없어요.<br>
+        <button class="btn small" data-go="3">약속 정하러 가기</button>
+      </div>
+      <div id="rules-done">
+        <div id="rules-capture" class="capture">
+          <div class="rules-card">
+            <p class="eyebrow" id="rc-title"></p>
+            <p class="rc-type" id="rc-type"></p>
+            <div class="roster" id="rc-roster"></div>
+            <dl class="rc-list" id="rc-list"></dl>
+          </div>
+        </div>
+        <div class="actions">
+          <button class="btn primary" id="btn-copy-rules-text">단톡방에 붙여 넣기용 글 복사</button>
+          <button class="btn" id="btn-save-rules" data-needs-canvas>약속 카드 이미지 저장</button>
+          <button class="btn" id="btn-copy-rules-link">이 약속 링크 복사</button>
+        </div>
+        <p class="fine">이 링크만 있으면 언제든 다시 볼 수 있어요. 링크를 가진 사람은 누구나 볼 수 있어요.</p>
+      </div>
+      <div class="step-nav"><button class="btn ghost" data-go="3">← 고치기</button><span></span></div>
+    </div>
+
     <button class="link-btn" id="btn-home">처음으로</button>
   </section>
 
