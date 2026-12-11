@@ -96,9 +96,16 @@ test('axisCounts', () => {
 
 test('axisComments only for 3+ members with minority 0..1', () => {
   assert.deepEqual(axisComments(['ENFP', 'INFP']), []);
-  const c = axisComments(['ENFP', 'ENTP', 'ESFP']);
-  for (const k of ['E', 'N', 'F', 'P']) assert.ok(c.includes(k), k);
+  assert.deepEqual(axisComments(['ENFP', 'ENTP', 'ESFP']), ['E', 'P']);
   assert.deepEqual(axisComments(['ENFP', 'ISTJ', 'ENTJ', 'ISFP']), []);
+});
+
+test('axisComments: teams of 3-4 need a unanimous axis, 5+ allow one outlier', () => {
+  assert.deepEqual(axisComments(['ENFP', 'ISTJ', 'ESTP']), []);
+  assert.deepEqual(axisComments(['ENFP', 'ISTJ', 'ESTP', 'INTJ']), []);
+  assert.deepEqual(axisComments(['ENFP', 'ENTJ', 'ISFP']), []);
+  assert.deepEqual(axisComments(['ENFP', 'ESTJ', 'ESFP', 'ENTP']), ['E']);
+  assert.deepEqual(axisComments(['ENFP', 'ESTJ', 'ESFP', 'ENTP', 'ISTJ']), ['E']);
 });
 
 test('bestAndWorst', () => {

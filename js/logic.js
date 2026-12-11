@@ -90,9 +90,10 @@ export function axisCounts(types) {
 export function axisComments(types) {
   if (types.length < 3) return [];
   const c = axisCounts(types);
+  const allowedOutliers = types.length >= 5 ? 1 : 0;
   const out = [];
   for (const [a, b] of AXES) {
-    if (Math.min(c[a], c[b]) <= 1) out.push(c[a] >= c[b] ? a : b);
+    if (Math.min(c[a], c[b]) <= allowedOutliers) out.push(c[a] >= c[b] ? a : b);
   }
   return out;
 }
