@@ -80,21 +80,35 @@ async function copyText(text, okMsg) {
   }
 }
 
+// 휴대폰이고 이미지 파일 공유가 되면, 내려받기 대신 시스템 공유 창으로 보낸다
+// (아이폰은 내려받은 파일이 파일 앱으로 가서 찾기 어렵다. 공유 창의 「이미지 저장」은 사진첩으로 간다)
+const SHARE_IMAGES = (() => {
+  try {
+    return window.matchMedia('(pointer: coarse)').matches && !!navigator.canShare
+      && navigator.canShare({ files: [new File([new Uint8Array(1)], 'x.png', { type: 'image/png' })] });
+  } catch { return false; }
+})();
+
+function renderCanvas(el) {
+  return window.html2canvas(el, {
+    backgroundColor: '#DCEEFF', scale: 2, useCORS: true,
+    onclone: doc => {
+      // html2canvas 는 복사본을 그리는데, 거기서 도장 애니메이션이 처음부터 다시 시작돼
+      // 기울고 흐린 중간 모습이 찍힘 → 애니메이션을 끔.
+      // 또 번짐 없는 그림자(4px 4px 0)를 카드 안쪽에 검은 판으로 잘못 그림 → 그림자를 끔.
+      const st = doc.createElement('style');
+      st.textContent = '.stamp { animation: none !important; } '
+        + '#result-capture, #result-capture *, #team-capture, #team-capture *, #rules-capture, #rules-capture * { box-shadow: none !important; }';
+      doc.head.appendChild(st);
+    },
+  });
+}
+
 async function saveImage(el, filename) {
   if (!window.html2canvas) return;
+  if (SHARE_IMAGES) { shareImage(el, filename); return; }
   try {
-    const canvas = await window.html2canvas(el, {
-      backgroundColor: '#DCEEFF', scale: 2, useCORS: true,
-      onclone: doc => {
-        // html2canvas 는 복사본을 그리는데, 거기서 도장 애니메이션이 처음부터 다시 시작돼
-        // 기울고 흐린 중간 모습이 찍힘 → 애니메이션을 끔.
-        // 또 번짐 없는 그림자(4px 4px 0)를 카드 안쪽에 검은 판으로 잘못 그림 → 그림자를 끔.
-        const st = doc.createElement('style');
-        st.textContent = '.stamp { animation: none !important; } '
-          + '#result-capture, #result-capture *, #team-capture, #team-capture *, #rules-capture, #rules-capture * { box-shadow: none !important; }';
-        doc.head.appendChild(st);
-      },
-    });
+    const canvas = await renderCanvas(el);
     const a = document.createElement('a');
     a.href = canvas.toDataURL('image/png');
     a.download = filename;
@@ -103,6 +117,43 @@ async function saveImage(el, filename) {
     toast('이미지를 만들지 못했어요. 화면 캡처를 이용해 주세요.');
   }
 }
+
+/* ---------- 휴대폰: 이미지 공유 ---------- */
+// 사파리는 '누른 그 순간'에만 공유 창을 열어 준다. 이미지를 만드는 데 시간이 걸리므로
+// 화면 내용이 같으면 미리 만들어 둔 파일을 바로 공유하고, 늦어서 막히면 한 번 더 누르게 한다
+const imageCache = new Map();   // 캡처 영역 id → { sig, file }
+const captureSig = el => el.innerHTML;
+
+async function prepareImage(el, filename) {
+  const sig = captureSig(el);
+  const hit = imageCache.get(el.id);
+  if (hit && hit.sig === sig && hit.file.name === filename) return hit.file;
+  const canvas = await renderCanvas(el);
+  const blob = await new Promise((ok, bad) => canvas.toBlob(b => (b ? ok(b) : bad(new Error('blob'))), 'image/png'));
+  const file = new File([blob], filename, { type: 'image/png' });
+  imageCache.set(el.id, { sig, file });
+  return file;
+}
+
+function shareFile(file) {
+  navigator.share({ files: [file] }).catch(err => {
+    if (err && err.name === 'NotAllowedError') toast('이미지가 준비됐어요. 한 번 더 눌러 주세요!');
+    else if (err && err.name !== 'AbortError') toast('공유하지 못했어요. 화면 캡처를 이용해 주세요.');
+  });
+}
+
+function shareImage(el, filename) {
+  const hit = imageCache.get(el.id);
+  if (hit && hit.sig === captureSig(el) && hit.file.name === filename) { shareFile(hit.file); return; }
+  prepareImage(el, filename).then(shareFile).catch(() => toast('이미지를 만들지 못했어요. 화면 캡처를 이용해 주세요.'));
+}
+
+// 화면이 뜬 뒤 미리 만들어 둔다 (도장 애니메이션이 끝난 뒤)
+function prewarmImage(el, filename) {
+  if (!SHARE_IMAGES || !window.html2canvas) return;
+  setTimeout(() => { if (el.offsetParent !== null) prepareImage(el, filename).catch(() => {}); }, 700);
+}
+const resultFilename = name => (name ? `${name}-bible-animal.png` : 'my-bible-animal.png');
 
 const charLabel = t => `${CHARACTERS[t].emoji} ${CHARACTERS[t].animal} (${t})`;
 
@@ -209,6 +260,7 @@ function renderResult(type, shared, ratios, name = '') {
   $('btn-copy-result').dataset.type = type;
   $('btn-copy-result').dataset.name = name;
   $('btn-save-result').dataset.name = name;
+  prewarmImage($('result-capture'), resultFilename(name));
   const tag = $('res-tag');
   tag.classList.remove('stamp'); void tag.offsetWidth; tag.classList.add('stamp');
   show('sc-result');
@@ -246,7 +298,7 @@ function goStep(n, scroll = true) {
     if (teamReady && Number(b.dataset.step) === step) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
   });
   document.querySelectorAll('#sc-team .step').forEach(el => { el.hidden = !teamReady || el.id !== `step-${step}`; });
-  if (teamReady && step === 4) renderRulesCard();
+  if (teamReady && step === 4) { renderRulesCard(); prewarmImage($('rules-capture'), 'our-group-rules.png'); }
   if (scroll && teamReady) $('steps').scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
 
@@ -493,10 +545,7 @@ function bind() {
     openTeam();
   };
   $('btn-copy-result').onclick = e => copyText(resultUrl(e.currentTarget.dataset.type, e.currentTarget.dataset.name), '결과 링크를 복사했어요!');
-  $('btn-save-result').onclick = e => {
-    const n = e.currentTarget.dataset.name;
-    saveImage($('result-capture'), n ? `${n}-bible-animal.png` : 'my-bible-animal.png');
-  };
+  $('btn-save-result').onclick = e => saveImage($('result-capture'), resultFilename(e.currentTarget.dataset.name));
   $('btn-copy-team').onclick = () => withFreshUrl(() => copyText(location.href, '조 링크를 복사했어요! 단톡방에 붙여 넣어 보세요.'));
   $('btn-copy-rules-text').onclick = () => withFreshUrl(() => copyText(rulesText(), '약속 글을 복사했어요! 단톡방에 붙여 넣어 보세요.'));
   $('btn-copy-rules-link').onclick = () => withFreshUrl(() => copyText(location.href, '약속 링크를 복사했어요!'));
@@ -555,6 +604,11 @@ function bind() {
   $('team-name').addEventListener('input', renderTeam);
   $('copybox-close').onclick = () => { $('copybox').hidden = true; };
   if (!window.html2canvas) document.querySelectorAll('[data-needs-canvas]').forEach(b => { b.hidden = true; });
+  if (SHARE_IMAGES) {
+    $('btn-save-result').textContent = '결과 이미지 공유';
+    $('btn-save-team').textContent = '조 결과 이미지 공유';
+    $('btn-save-rules').textContent = '약속 카드 이미지 공유';
+  }
 }
 
 /* ---------- 시작 라우팅 ---------- */
