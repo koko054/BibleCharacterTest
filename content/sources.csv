@@ -1,11 +1,11 @@
-﻿# 구글 스프레드시트에서 글을 불러오고 싶을 때 쓰는 파일이에요. 비워 두면 이 폴더의 CSV 파일을 써요.
-# url 칸에 구글 시트 [웹에 게시] 에서 복사한 탭별 CSV 주소를 붙여 넣으세요. file 칸은 바꾸지 마세요.
-# 시트를 못 읽거나 시트 내용에 오류가 있으면 이 폴더의 CSV 파일로 대신 동작해요. 자세한 방법은 content/README.md
+# 구글 스프레드시트에서 글을 불러오고 싶을 때 쓰는 파일이에요. 비워 두면 이 폴더의 CSV 파일을 써요.,
+# url 칸에 구글 시트 [웹에 게시] 에서 복사한 탭별 CSV 주소를 붙여 넣으세요. file 칸은 바꾸지 마세요.,
+# 시트를 못 읽거나 시트 내용에 오류가 있으면 이 폴더의 CSV 파일로 대신 동작해요. 자세한 방법은 content/README.md,
 file,url
-questions,
-characters,
-temperaments,
-temp_pairs,
-team_types,
-axis_comments,
-settings,
+questions,https://docs.google.com/spreadsheets/d/e/2PACX-1vTYA7DCll2893O2ddcQ_oYZen9HBlVSqrZTimNS9_5AUqSFwzEENLbbzR844v7qJR5TBIOQl_2a-TBF/pub?gid=2027797819&single=true&output=csv
+characters,https://docs.google.com/spreadsheets/d/e/2PACX-1vTYA7DCll2893O2ddcQ_oYZen9HBlVSqrZTimNS9_5AUqSFwzEENLbbzR844v7qJR5TBIOQl_2a-TBF/pub?gid=333613340&single=true&output=csv
+temperaments,https://docs.google.com/spreadsheets/d/e/2PACX-1vTYA7DCll2893O2ddcQ_oYZen9HBlVSqrZTimNS9_5AUqSFwzEENLbbzR844v7qJR5TBIOQl_2a-TBF/pub?gid=295981602&single=true&output=csv
+temp_pairs,https://docs.google.com/spreadsheets/d/e/2PACX-1vTYA7DCll2893O2ddcQ_oYZen9HBlVSqrZTimNS9_5AUqSFwzEENLbbzR844v7qJR5TBIOQl_2a-TBF/pub?gid=1219755014&single=true&output=csv
+team_types,https://docs.google.com/spreadsheets/d/e/2PACX-1vTYA7DCll2893O2ddcQ_oYZen9HBlVSqrZTimNS9_5AUqSFwzEENLbbzR844v7qJR5TBIOQl_2a-TBF/pub?gid=1990025853&single=true&output=csv
+axis_comments,https://docs.google.com/spreadsheets/d/e/2PACX-1vTYA7DCll2893O2ddcQ_oYZen9HBlVSqrZTimNS9_5AUqSFwzEENLbbzR844v7qJR5TBIOQl_2a-TBF/pub?gid=1589292958&single=true&output=csv
+settings,https://docs.google.com/spreadsheets/d/e/2PACX-1vTYA7DCll2893O2ddcQ_oYZen9HBlVSqrZTimNS9_5AUqSFwzEENLbbzR844v7qJR5TBIOQl_2a-TBF/pub?gid=716485669&single=true&output=csv
