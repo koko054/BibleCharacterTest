@@ -1,4 +1,5 @@
 // 순수 계산 로직: 채점, 궁합 점수, 조 유형 판정, 조 링크 인코딩
+import { DEFAULT_SETTINGS } from './content.js';
 
 export const TYPES = [
   'ISTJ', 'ISFJ', 'INFJ', 'INTJ', 'ISTP', 'ISFP', 'INFP', 'INTP',
@@ -7,10 +8,41 @@ export const TYPES = [
 const AXES = [['E', 'I'], ['S', 'N'], ['T', 'F'], ['J', 'P']];
 export const TEMP_ORDER = ['NF', 'NT', 'SJ', 'SP'];
 
-export function scoreAnswers(answers) {
-  const n = {};
-  for (const l of answers) n[l] = (n[l] || 0) + 1;
-  return AXES.map(([a, b]) => ((n[a] || 0) >= (n[b] || 0) ? a : b)).join('');
+const AXIS_KEYS = ['EI', 'SN', 'TF', 'JP'];
+
+// answers[i] = i번째 문항에서 고른 글자. 가중치 합이 큰 쪽, 동점이면 그 축 첫 문항의 답
+export function scoreAnswers(answers, questions) {
+  let type = '';
+  const ratios = {};
+  AXES.forEach(([a, b], k) => {
+    let wa = 0, wb = 0, first = null;
+    questions.forEach((q, i) => {
+      if (q.a.v !== a && q.a.v !== b) return;
+      const pick = answers[i];
+      if (pick === undefined) return;
+      if (first === null) first = pick;
+      if (pick === a) wa += q.weight; else if (pick === b) wb += q.weight;
+    });
+    const total = wa + wb;
+    ratios[AXIS_KEYS[k]] = total ? wa / total : 0.5;
+    type += wa > wb ? a : wb > wa ? b : (first || a);
+  });
+  return { type, ratios };
+}
+
+// 다수 쪽 비율이 threshold 이하인 축 중 가장 아슬아슬한 축 하나를 뒤집은 유형
+export function subType(type, ratios, threshold) {
+  let best = -1, bestMajor = Infinity;
+  AXIS_KEYS.forEach((key, k) => {
+    const r = ratios[key];
+    if (typeof r !== 'number') return;
+    const major = Math.max(r, 1 - r);
+    if (major <= threshold && major < bestMajor) { best = k; bestMajor = major; }
+  });
+  if (best < 0) return null;
+  const [a, b] = AXES[best];
+  const flipped = type[best] === a ? b : a;
+  return type.slice(0, best) + flipped + type.slice(best + 1);
 }
 
 export function parseType(s) {
@@ -23,26 +55,26 @@ export function temperament(type) {
   return type[1] === 'N' ? 'N' + type[2] : 'S' + type[3];
 }
 
-export function pairScore(a, b) {
-  if (a === b) return 89;
-  let s = 72;
-  if (a[1] === b[1]) s += 10;
-  if (a[2] === b[2]) s += 5;
-  if (a[0] !== b[0]) s += 5;
-  s += a[3] === b[3] ? 4 : 2;
-  return s;
+export function pairScore(a, b, s = DEFAULT_SETTINGS) {
+  if (a === b) return s.same_type;
+  let score = s.pair_base;
+  if (a[1] === b[1]) score += s.sn_same;
+  if (a[2] === b[2]) score += s.tf_same;
+  if (a[0] !== b[0]) score += s.ei_diff;
+  score += a[3] === b[3] ? s.jp_same : s.jp_diff;
+  return score;
 }
 
-export function grade(score) {
-  if (score >= 93) return '천생연분';
-  if (score >= 87) return '찰떡궁합';
-  if (score >= 81) return '환상의 콤비';
+export function grade(score, s = DEFAULT_SETTINGS) {
+  if (score >= s.grade_1) return '천생연분';
+  if (score >= s.grade_2) return '찰떡궁합';
+  if (score >= s.grade_3) return '환상의 콤비';
   return '티격태격 성장형';
 }
 
-export function topMatches(type, n = 2) {
+export function topMatches(type, n = 2, s = DEFAULT_SETTINGS) {
   return TYPES.filter(t => t !== type)
-    .sort((x, y) => pairScore(type, y) - pairScore(type, x) || x.localeCompare(y))
+    .sort((x, y) => pairScore(type, y, s) - pairScore(type, x, s) || x.localeCompare(y))
     .slice(0, n);
 }
 
@@ -54,12 +86,12 @@ function eachPair(list, fn) {
   for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) fn(i, j);
 }
 
-export function teamScore(types) {
+export function teamScore(types, s = DEFAULT_SETTINGS) {
   if (types.length < 2) return null;
   let sum = 0, n = 0;
-  eachPair(types, (i, j) => { sum += pairScore(types[i], types[j]); n++; });
+  eachPair(types, (i, j) => { sum += pairScore(types[i], types[j], s); n++; });
   const distinct = new Set(types.map(temperament)).size;
-  return Math.max(70, Math.min(99, Math.round(sum / n + (distinct - 2) * 1.5)));
+  return Math.max(s.team_min, Math.min(s.team_max, Math.round(sum / n + (distinct - 2) * s.team_diversity_bonus)));
 }
 
 function tempCounts(types) {
@@ -98,13 +130,13 @@ export function axisComments(types) {
   return out;
 }
 
-export function bestAndWorst(members) {
+export function bestAndWorst(members, s = DEFAULT_SETTINGS) {
   if (members.length < 2) return null;
   let best = null, worst = null;
   eachPair(members, (i, j) => {
-    const s = pairScore(members[i].type, members[j].type);
-    if (!best || s > best[2]) best = [i, j, s];
-    if (!worst || s < worst[2]) worst = [i, j, s];
+    const sc = pairScore(members[i].type, members[j].type, s);
+    if (!best || sc > best[2]) best = [i, j, sc];
+    if (!worst || sc < worst[2]) worst = [i, j, sc];
   });
   return { best, worst };
 }

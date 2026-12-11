@@ -3,19 +3,66 @@ import assert from 'node:assert/strict';
 import {
   TYPES, scoreAnswers, parseType, temperament, pairScore, grade, topMatches,
   pairKey, teamScore, teamType, missingTemps, axisCounts, axisComments,
-  bestAndWorst, encodeTeam, decodeTeam
+  bestAndWorst, encodeTeam, decodeTeam, subType
 } from '../js/logic.js';
+import { DEFAULT_SETTINGS } from '../js/content.js';
 
 test('TYPES has the 16 MBTI types', () => {
   assert.equal(TYPES.length, 16);
   assert.equal(new Set(TYPES).size, 16);
 });
 
-test('scoreAnswers uses majority per axis regardless of order', () => {
-  const a = ['E', 'E', 'I', 'S', 'N', 'N', 'T', 'F', 'F', 'J', 'J', 'P'];
-  assert.equal(scoreAnswers(a), 'ENFJ');
-  assert.equal(scoreAnswers([...a].reverse()), 'ENFJ');
-  assert.equal(scoreAnswers(['I', 'P', 'S', 'T', 'I', 'P', 'S', 'T', 'E', 'J', 'N', 'F']), 'ISTP');
+const AXES4 = [['E', 'I'], ['S', 'N'], ['T', 'F'], ['J', 'P']];
+// 축당 5문항, a = 첫 글자. weights[axis] 로 가중치 지정
+function makeQs(weights = {}) {
+  const qs = [];
+  for (const [a, b] of AXES4) {
+    const w = weights[a] || [1, 1, 1, 1, 1];
+    for (let i = 0; i < 5; i++) qs.push({ a: { t: '', v: a }, b: { t: '', v: b }, weight: w[i] });
+  }
+  return qs;
+}
+const answersFor = (qs, perAxis) => qs.map((q, i) => perAxis[AXES4.findIndex(x => x[0] === q.a.v)][i % 5]);
+
+test('scoreAnswers: all first letters -> ESTJ with ratio 1', () => {
+  const qs = makeQs();
+  const r = scoreAnswers(qs.map(q => q.a.v), qs);
+  assert.deepEqual(r, { type: 'ESTJ', ratios: { EI: 1, SN: 1, TF: 1, JP: 1 } });
+});
+
+test('scoreAnswers: 3 vs 2 gives ratio 0.6', () => {
+  const qs = makeQs();
+  const ans = answersFor(qs, [['E', 'E', 'E', 'I', 'I'], ['N', 'N', 'N', 'N', 'N'], ['F', 'T', 'F', 'T', 'F'], ['P', 'P', 'J', 'P', 'P']]);
+  const r = scoreAnswers(ans, qs);
+  assert.equal(r.type, 'ENFP');
+  assert.equal(r.ratios.EI, 0.6);
+  assert.equal(r.ratios.SN, 0);
+  assert.equal(r.ratios.JP, 0.2);
+});
+
+test('scoreAnswers: weighted tie follows the first question of that axis', () => {
+  const qs = makeQs({ E: [1, 0.5, 0.5, 1, 1] });
+  const rest = [['S', 'S', 'S', 'S', 'S'], ['T', 'T', 'T', 'T', 'T'], ['J', 'J', 'J', 'J', 'J']];
+  const tie = scoreAnswers(answersFor(qs, [['I', 'E', 'E', 'E', 'I'], ...rest]), qs);
+  assert.equal(tie.type, 'ISTJ');
+  assert.equal(tie.ratios.EI, 0.5);
+  const major = scoreAnswers(answersFor(qs, [['E', 'I', 'I', 'E', 'E'], ...rest]), qs);
+  assert.equal(major.type, 'ESTJ');
+  assert.equal(major.ratios.EI, 0.75);
+});
+
+test('subType flips the closest axis within threshold', () => {
+  assert.equal(subType('ENFP', { EI: 0.6, SN: 0.2, TF: 0.4, JP: 0.4 }, 0.6), 'INFP');
+  assert.equal(subType('ENFP', { EI: 0.8, SN: 0.3, TF: 0.4, JP: 0.2 }, 0.6), 'ENTP');
+  assert.equal(subType('ENFP', { EI: 0.8, SN: 0, TF: 0, JP: 0 }, 0.6), null);
+  assert.equal(subType('ISTJ', { EI: 0.5, SN: 1, TF: 1, JP: 1 }, 0.6), 'ESTJ');
+});
+
+test('pairScore and grade use settings when given', () => {
+  const s = { ...DEFAULT_SETTINGS, sn_same: 20, grade_1: 99 };
+  assert.equal(pairScore('ENFP', 'INFJ', s), 104);
+  assert.equal(grade(96, s), '찰떡궁합');
+  assert.equal(teamScore(['ENFP', 'INFJ'], { ...DEFAULT_SETTINGS, team_max: 90 }), 90);
 });
 
 test('parseType uppercases valid types and rejects others', () => {
