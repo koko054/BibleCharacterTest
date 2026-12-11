@@ -57,8 +57,8 @@ button { font: inherit; color: inherit; }
 .roulette {
   position: relative; height: 100px; margin: 0 -6px 18px; overflow: hidden;
   touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: grab;
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent);
-  mask-image: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
 }
 .roulette:active { cursor: grabbing; }
 .roulette-track span {
