@@ -406,13 +406,15 @@ function rulesFilled() {
 
 /* ---------- 조 링크 (주소) 갱신 ---------- */
 // 입력할 때마다 0.4초 모아서 주소를 바꾼다. 압축이 비동기라 마지막 요청만 반영
-let syncTimer = null, syncSeq = 0;
+let syncTimer = null, syncSeq = 0, syncPending = false;
 function syncUrl(soon = false) {
+  syncPending = true;
   clearTimeout(syncTimer);
   syncTimer = setTimeout(writeUrl, soon ? 0 : 400);
 }
-function cancelSync() { clearTimeout(syncTimer); syncSeq++; }
+function cancelSync() { clearTimeout(syncTimer); syncSeq++; syncPending = false; }
 async function writeUrl() {
+  syncPending = false;
   const seq = ++syncSeq;
   const typed = members.filter(m => m.type);
   const hashed = typed.map(m => ({ name: m.name.trim(), type: m.type }));
@@ -420,7 +422,13 @@ async function writeUrl() {
   if (seq !== syncSeq) return;
   history.replaceState(null, '', hashed.length ? `${baseUrl()}#${encodeTeam(hashed, $('team-name').value, value)}` : baseUrl());
 }
-async function flushUrl() { clearTimeout(syncTimer); await writeUrl(); }
+// 주소를 최신으로 만든 뒤 fn 실행. 기다릴 게 없으면 바로 실행해서
+// 복사가 '누른 그 순간'에 일어나게 한다 (iOS 사파리는 await 뒤 복사를 막기도 함)
+function withFreshUrl(fn) {
+  if (!syncPending) { fn(); return; }
+  clearTimeout(syncTimer);
+  writeUrl().then(fn);
+}
 
 // 링크로 열기: 약속 내용을 풀어 넣고, 약속이 있으면 ④부터
 async function openTeamFromLink(list, teamName, rulesValue) {
@@ -483,9 +491,9 @@ function bind() {
     const n = e.currentTarget.dataset.name;
     saveImage($('result-capture'), n ? `${n}-bible-animal.png` : 'my-bible-animal.png');
   };
-  $('btn-copy-team').onclick = async () => { await flushUrl(); copyText(location.href, '조 링크를 복사했어요! 단톡방에 붙여 넣어 보세요.'); };
-  $('btn-copy-rules-text').onclick = async () => { await flushUrl(); copyText(rulesText(), '약속 글을 복사했어요! 단톡방에 붙여 넣어 보세요.'); };
-  $('btn-copy-rules-link').onclick = async () => { await flushUrl(); copyText(location.href, '약속 링크를 복사했어요!'); };
+  $('btn-copy-team').onclick = () => withFreshUrl(() => copyText(location.href, '조 링크를 복사했어요! 단톡방에 붙여 넣어 보세요.'));
+  $('btn-copy-rules-text').onclick = () => withFreshUrl(() => copyText(rulesText(), '약속 글을 복사했어요! 단톡방에 붙여 넣어 보세요.'));
+  $('btn-copy-rules-link').onclick = () => withFreshUrl(() => copyText(location.href, '약속 링크를 복사했어요!'));
   $('btn-save-rules').onclick = () => saveImage($('rules-capture'), 'our-group-rules.png');
   $('rules-form').addEventListener('input', e => {
     const t = e.target;
@@ -499,7 +507,9 @@ function bind() {
     if (!b) return;
     const role = b.dataset.chipRole, key = b.dataset.chipRule;
     const field = role !== undefined ? $(`role-${role}`) : $(`rule-${key}`);
-    const next = appendChip(field.value, b.dataset.chip, role !== undefined ? ROLE_MAX : RULE_MAX);
+    const next = role !== undefined
+      ? appendChip(field.value, b.dataset.chip, ROLE_MAX, ', ')
+      : appendChip(field.value, b.dataset.chip, RULE_MAX);
     if (next === field.value) { if (!field.value.includes(b.dataset.chip)) toast('글자 수가 넘쳐서 넣지 못했어요'); return; }
     field.value = next;
     field.dispatchEvent(new Event('input', { bubbles: true }));

@@ -232,10 +232,11 @@ export async function decodeRules(value) {
 }
 
 // 추천 문구를 칸 끝에 붙인다. 이미 있으면 그대로, 최대 길이를 넘기면 붙이지 않음
-export function appendChip(text, chip, max = RULE_MAX) {
+// sep: 여러 줄 칸은 줄바꿈, 한 줄 칸(역할)은 ', ' (한 줄 입력칸은 줄바꿈을 지워 버림)
+export function appendChip(text, chip, max = RULE_MAX, sep = '\n') {
   const t = String(text ?? '');
-  if (t.split('\n').some(line => line.trim() === chip)) return t;
-  const next = t.trim() ? `${t.replace(/\s+$/, '')}\n${chip}` : chip;
+  if (t.split(sep.trim() || '\n').some(part => part.trim() === chip)) return t;
+  const next = t.trim() ? `${t.replace(/\s+$/, '')}${sep}${chip}` : chip;
   return [...next].length > max ? t : next;
 }
 

@@ -255,3 +255,10 @@ test('appendChip adds once, on a new line, within max', () => {
   assert.equal(appendChip('간식\n찬양', '찬양'), '간식\n찬양');
   assert.equal(appendChip('가'.repeat(199), '나나'), '가'.repeat(199));
 });
+
+test('appendChip with a comma separator for one-line fields dedupes and keeps words apart', () => {
+  assert.equal(appendChip('', '리더', 40, ', '), '리더');
+  assert.equal(appendChip('리더', '간식', 40, ', '), '리더, 간식');
+  assert.equal(appendChip('리더, 간식', '간식', 40, ', '), '리더, 간식');
+  assert.equal(appendChip('리더,간식 ', '리더', 40, ', '), '리더,간식 ');
+});
