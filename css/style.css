@@ -200,6 +200,9 @@ body { word-break: keep-all; overflow-wrap: anywhere; }
 /* 우리 조: 조원 고치기 접이식 */
 .team-edit { margin-top: 12px; }
 .team-edit > summary { font-family: var(--display); font-size: 18px; cursor: pointer; min-height: 40px; display: flex; align-items: center; }
+.team-edit > summary::-webkit-details-marker { display: none; }
+.team-edit > summary::before { content: '▸'; margin-right: 6px; }
+.team-edit[open] > summary::before { content: '▾'; }
 
 /* 우리 조: 단계 표시 */
 .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 22px 0 4px; scroll-margin-top: 12px; }
