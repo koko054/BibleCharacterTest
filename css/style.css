@@ -53,11 +53,19 @@ button { font: inherit; color: inherit; }
 
 /* 시작 */
 .hero { text-align: center; padding-top: 12px; }
-.sticker-sheet { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 22px; }
-.sticker-sheet span {
-  width: 54px; height: 54px; display: grid; place-items: center; font-size: 30px;
+/* 동물 룰렛: 5마리 보임, 양끝은 투명하게 */
+.roulette {
+  position: relative; height: 100px; margin: 0 -6px 18px; overflow: hidden;
+  touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: grab;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent);
+}
+.roulette:active { cursor: grabbing; }
+.roulette-track span {
+  position: absolute; left: 50%; top: 50%; width: 62px; height: 62px;
+  display: grid; place-items: center; font-size: 34px; line-height: 1;
   background: var(--paper); border: var(--line); border-radius: 50%;
-  box-shadow: 3px 3px 0 var(--ink); transform: rotate(var(--r));
+  box-shadow: 3px 3px 0 var(--ink); will-change: transform;
 }
 .hero h1 { margin-bottom: 14px; }
 .lead { font-size: 16px; }

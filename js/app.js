@@ -5,6 +5,7 @@ import {
   RULE_KEYS, RULE_MAX, ROLE_MAX, decodeTeamRulesValue, encodeRules, decodeRules, appendChip
 } from './logic.js';
 import { CONTENT_FILES, parseSources, chooseContent } from './content.js';
+import { mountRoulette } from './roulette.js';
 
 // content/*.csv 에서 불러와 채워지는 데이터
 let QUESTIONS, CHARACTERS, TEMPS, TEMP_PAIRS, TEAM_TYPES, AXIS_COMMENTS, SETTINGS, RULES;
@@ -20,6 +21,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 let answers = [];
 let cur = 0;
 let members = [];
+let roulette = null;   // 시작 화면 동물 룰렛
 let step = 1;          // 우리 조 화면의 현재 단계 (1 궁합, 2 알아가기, 3 약속 정하기, 4 약속 카드)
 let teamReady = false; // 캐릭터를 고른 조원이 2명 이상인지
 let rules = {};        // 그라운드 룰 (RULE_KEYS). 역할은 조원 객체의 role 에
@@ -111,6 +113,7 @@ function goStart() {
   $('btn-mine').hidden = !getMine();
   $('tester-name').value = getName();
   show('sc-start');
+  roulette?.start();
 }
 
 /* ---------- 질문 ---------- */
@@ -643,6 +646,7 @@ async function boot() {
   if (problems.length) console.warn('[content] 구글 시트 대신 저장소 파일을 사용합니다:', problems);
   ({ QUESTIONS, CHARACTERS, TEMPS, TEMP_PAIRS, TEAM_TYPES, AXIS_COMMENTS, SETTINGS, RULES } = chosen.content);
   $('start-lead').textContent = `질문 ${QUESTIONS.length}개에 답하면 나와 닮은 동물 캐릭터와, 나와 성향이 닮은 성경 인물을 알려 줘요. 조원들 결과를 모으면 우리 조 궁합도 볼 수 있어요.`;
+  roulette = mountRoulette($('roulette'), TYPES.map(t => CHARACTERS[t].emoji));
   bind();
   if (new URLSearchParams(location.search).has('check')) { showCheck(chosen.source, problems); return; }
   route();
