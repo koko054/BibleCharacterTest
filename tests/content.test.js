@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseCSV, buildContent, CONTENT_FILES, DEFAULT_SETTINGS } from '../js/content.js';
+import { parseCSV, buildContent, CONTENT_FILES, DEFAULT_SETTINGS, parseSources, chooseContent } from '../js/content.js';
 import { validTexts, withCell } from './fixture.js';
 
 test('parseCSV handles BOM, CRLF, quotes, embedded newline, comments and empty rows', () => {
@@ -129,4 +129,58 @@ test('sub_threshold must be between 0.5 and 1', () => {
     assert.match(errors[0], /sub_threshold/);
   }
   assert.deepEqual(buildContent({ ...t, settings: 'key,value,설명\nsub_threshold,0.5,\n' }).errors, []);
+});
+
+/* ---------- 구글 시트 소스 ---------- */
+
+const SHEET = 'https://docs.google.com/spreadsheets/d/e/2PACX-abc/pub?gid=1&single=true&output=csv';
+
+test('parseSources reads file/url pairs and ignores empty urls', () => {
+  const r = parseSources(`# 설명\nfile,url\nquestions,${SHEET}\ncharacters,\n`);
+  assert.deepEqual(r.urls, { questions: SHEET });
+  assert.deepEqual(r.errors, []);
+});
+
+test('parseSources reports unknown file names and non-https urls', () => {
+  const r = parseSources('file,url\nquestion,https://x.example/a.csv\nsettings,http://x.example/a.csv\n');
+  assert.deepEqual(r.urls, {});
+  assert.equal(r.errors.length, 2);
+  assert.match(r.errors[0], /content\/sources\.csv 2번째 줄/);
+});
+
+test('parseSources tolerates a missing sources file', () => {
+  assert.deepEqual(parseSources(undefined), { urls: {}, errors: [] });
+});
+
+test('chooseContent uses local files when no sheet is configured', () => {
+  const r = chooseContent(validTexts(), null, []);
+  assert.equal(r.source, 'local');
+  assert.deepEqual(r.localErrors, []);
+  assert.equal(r.content.QUESTIONS.length, 4);
+});
+
+test('chooseContent prefers a valid sheet, filling unconfigured files from local', () => {
+  const local = validTexts();
+  const sheetQuestions = local.questions.replace('q1', '시트 질문');
+  const r = chooseContent(local, { questions: sheetQuestions }, []);
+  assert.equal(r.source, 'sheet');
+  assert.equal(r.content.QUESTIONS[0].q, '시트 질문');
+  assert.deepEqual(r.sheetErrors, []);
+});
+
+test('chooseContent falls back to all local files when the sheet has errors', () => {
+  const local = validTexts();
+  const broken = withCell(local, 'questions', 0, 'a_letter', '').questions;
+  const r = chooseContent(local, { questions: broken }, []);
+  assert.equal(r.source, 'local');
+  assert.equal(r.content.QUESTIONS[0].q, 'q1');
+  assert.equal(r.sheetErrors.length, 1);
+  assert.match(r.sheetErrors[0], /questions\.csv 3번째 줄/);
+});
+
+test('chooseContent falls back when a sheet could not be fetched', () => {
+  const local = validTexts();
+  const r = chooseContent(local, { questions: local.questions }, ['characters']);
+  assert.equal(r.source, 'local');
+  assert.ok(r.sheetErrors.some(e => e.includes('characters')));
 });

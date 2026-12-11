@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buildContent, CONTENT_FILES, DEFAULT_SETTINGS } from '../js/content.js';
+import { buildContent, CONTENT_FILES, DEFAULT_SETTINGS, parseSources } from '../js/content.js';
 import { TYPES } from '../js/logic.js';
 
 const texts = Object.fromEntries(CONTENT_FILES.map(f => [f, readFileSync(new URL(`../content/${f}.csv`, import.meta.url), 'utf8')]));
@@ -51,4 +51,9 @@ test('animal-side copy never names the bible person', () => {
 
 test('settings.csv matches the defaults', () => {
   assert.deepEqual(content.SETTINGS, DEFAULT_SETTINGS);
+});
+
+test('sources.csv parses without errors', () => {
+  const r = parseSources(readFileSync(new URL('../content/sources.csv', import.meta.url), 'utf8'));
+  assert.deepEqual(r.errors, []);
 });

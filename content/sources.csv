@@ -1,0 +1,11 @@
+﻿# 구글 스프레드시트에서 글을 불러오고 싶을 때 쓰는 파일이에요. 비워 두면 이 폴더의 CSV 파일을 써요.
+# url 칸에 구글 시트 [웹에 게시] 에서 복사한 탭별 CSV 주소를 붙여 넣으세요. file 칸은 바꾸지 마세요.
+# 시트를 못 읽거나 시트 내용에 오류가 있으면 이 폴더의 CSV 파일로 대신 동작해요. 자세한 방법은 content/README.md
+file,url
+questions,
+characters,
+temperaments,
+temp_pairs,
+team_types,
+axis_comments,
+settings,

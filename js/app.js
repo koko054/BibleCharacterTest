@@ -3,7 +3,7 @@ import {
   pairKey, teamScore, teamType, missingTemps, axisCounts, axisComments, bestAndWorst,
   encodeTeam, decodeTeam, subType
 } from './logic.js';
-import { CONTENT_FILES, buildContent } from './content.js';
+import { CONTENT_FILES, parseSources, chooseContent } from './content.js';
 
 // content/*.csv 에서 불러와 채워지는 데이터
 let QUESTIONS, CHARACTERS, TEMPS, TEMP_PAIRS, TEAM_TYPES, AXIS_COMMENTS, SETTINGS;
@@ -348,30 +348,74 @@ function showErrors(lead, list) {
   show('sc-error');
 }
 
-async function boot() {
-  const texts = {};
-  const failed = [];
+const SHEET_TIMEOUT_MS = 5000;
+
+async function fetchText(url, timeoutMs) {
+  const ctrl = new AbortController();
+  const timer = timeoutMs ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+  try {
+    const res = await fetch(url, { cache: 'no-cache', signal: ctrl.signal });
+    if (!res.ok) throw new Error(String(res.status));
+    return await res.text();
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+// 저장소 content/*.csv 읽기. 못 읽은 파일 이름 목록도 돌려준다
+async function loadLocal() {
+  const texts = {}, failed = [];
   await Promise.all(CONTENT_FILES.map(async f => {
-    try {
-      const res = await fetch(`content/${f}.csv`, { cache: 'no-cache' });
-      if (!res.ok) throw new Error(String(res.status));
-      texts[f] = await res.text();
-    } catch {
-      failed.push(`content/${f}.csv`);
-    }
+    try { texts[f] = await fetchText(`content/${f}.csv`); } catch { failed.push(`content/${f}.csv`); }
   }));
+  let sourcesText;
+  try { sourcesText = await fetchText('content/sources.csv'); } catch { sourcesText = undefined; }
+  return { texts, failed, sourcesText };
+}
+
+// sources.csv 에 주소가 있는 파일만 구글 시트에서 읽기
+async function loadSheets(urls) {
+  const names = Object.keys(urls);
+  if (!names.length) return { sheetTexts: null, failed: [] };
+  const sheetTexts = {}, failed = [];
+  await Promise.all(names.map(async f => {
+    try { sheetTexts[f] = await fetchText(urls[f], SHEET_TIMEOUT_MS); } catch { failed.push(f); }
+  }));
+  return { sheetTexts, failed };
+}
+
+function showCheck(source, problems) {
+  $('check-lead').textContent = source === 'sheet'
+    ? (problems.length
+      ? '지금 사이트는 구글 시트 내용을 보여 주고 있어요. 다만 content/sources.csv 에 고칠 곳이 있어요.'
+      : '구글 시트 내용에 문제가 없어요. 지금 사이트는 구글 시트 내용을 보여 주고 있어요. (시트를 고친 뒤 반영까지 몇 분 걸릴 수 있어요)')
+    : problems.length
+      ? '아래 문제 때문에 지금 사이트는 저장소의 content 폴더 파일을 대신 보여 주고 있어요. 고치고 몇 분 뒤 다시 확인해 보세요.'
+      : '구글 시트 주소가 설정되어 있지 않아서 저장소의 content 폴더 파일을 쓰고 있어요.';
+  $('check-list').innerHTML = problems.map(e => `<li>${esc(e)}</li>`).join('');
+  $('btn-check-start').onclick = () => { history.replaceState(null, '', baseUrl()); route(); };
+  show('sc-check');
+}
+
+async function boot() {
+  const { texts, failed, sourcesText } = await loadLocal();
   if (failed.length) {
     showErrors('글 파일을 불러오지 못했어요. 인터넷 주소(서버)로 열었는지, 파일 이름이 맞는지 확인해 주세요. (index.html 파일을 바로 열면 동작하지 않아요)', failed);
     return;
   }
-  const { content, errors } = buildContent(texts);
-  if (errors.length) {
-    showErrors('글 파일에 고칠 곳이 있어요. 아래 위치를 엑셀에서 고친 뒤 다시 올려 주세요.', errors);
+  const sources = parseSources(sourcesText);
+  const { sheetTexts, failed: sheetFailed } = await loadSheets(sources.urls);
+  const chosen = chooseContent(texts, sheetTexts, sheetFailed);
+  if (chosen.localErrors.length && chosen.source === 'local') {
+    showErrors('글 파일에 고칠 곳이 있어요. 아래 위치를 엑셀에서 고친 뒤 다시 올려 주세요.', [...chosen.sheetErrors, ...chosen.localErrors]);
     return;
   }
-  ({ QUESTIONS, CHARACTERS, TEMPS, TEMP_PAIRS, TEAM_TYPES, AXIS_COMMENTS, SETTINGS } = content);
+  const problems = [...sources.errors, ...chosen.sheetErrors];
+  if (problems.length) console.warn('[content] 구글 시트 대신 저장소 파일을 사용합니다:', problems);
+  ({ QUESTIONS, CHARACTERS, TEMPS, TEMP_PAIRS, TEAM_TYPES, AXIS_COMMENTS, SETTINGS } = chosen.content);
   $('start-lead').textContent = `질문 ${QUESTIONS.length}개에 답하면 나와 닮은 동물 캐릭터와, 나와 성향이 닮은 성경 인물을 알려 줘요. 조원들 결과를 모으면 우리 조 궁합도 볼 수 있어요.`;
   bind();
+  if (new URLSearchParams(location.search).has('check')) { showCheck(chosen.source, problems); return; }
   route();
 }
 

@@ -210,3 +210,44 @@ export function buildContent(texts) {
 
   return { content: { QUESTIONS, CHARACTERS, TEMPS, TEMP_PAIRS, TEAM_TYPES, AXIS_COMMENTS, SETTINGS }, errors };
 }
+
+/* ---------- 구글 시트 소스 ---------- */
+// content/sources.csv: file,url. url 이 있는 파일은 구글 시트(웹에 게시한 CSV)에서 읽는다.
+export function parseSources(text) {
+  const urls = {}, errors = [];
+  if (typeof text !== 'string') return { urls, errors };
+  const { rows } = parseCSV(text);
+  for (const row of rows) {
+    const file = (row.cells.file || '').trim(), url = (row.cells.url || '').trim();
+    const where = `content/sources.csv ${row.line}번째 줄`;
+    if (!CONTENT_FILES.includes(file)) {
+      errors.push(`${where}: file 값 '${file}'은(는) 쓸 수 없어요 (가능한 값: ${CONTENT_FILES.join(', ')})`);
+      continue;
+    }
+    if (!url) continue;
+    if (!/^https:\/\//.test(url)) {
+      errors.push(`${where}: url은 https:// 로 시작하는 주소여야 해요`);
+      continue;
+    }
+    urls[file] = url;
+  }
+  return { urls, errors };
+}
+
+// 시트 내용이 온전하면 시트를, 아니면 저장소 파일 전체를 쓴다 (섞지 않음)
+// sheetTexts: 시트에서 읽은 파일들 (시트 설정이 없으면 null), failed: 못 읽은 파일 이름들
+export function chooseContent(localTexts, sheetTexts, failed = []) {
+  const local = buildContent(localTexts);
+  if (!sheetTexts) {
+    return { content: local.content, source: 'local', sheetErrors: [], localErrors: local.errors };
+  }
+  const sheetErrors = failed.map(f => `content/${f}.csv: 구글 시트 주소에서 불러오지 못했어요 (웹에 게시했는지, 주소가 맞는지 확인)`);
+  if (!sheetErrors.length) {
+    const sheet = buildContent({ ...localTexts, ...sheetTexts });
+    if (!sheet.errors.length) {
+      return { content: sheet.content, source: 'sheet', sheetErrors: [], localErrors: [] };
+    }
+    sheetErrors.push(...sheet.errors);
+  }
+  return { content: local.content, source: 'local', sheetErrors, localErrors: local.errors };
+}
