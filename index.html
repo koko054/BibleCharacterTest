@@ -251,6 +251,14 @@
     <textarea id="copybox-input" rows="4" readonly></textarea>
     <button class="btn small" id="copybox-close">닫기</button>
   </div>
+  <div class="img-sheet" id="img-sheet" hidden>
+    <div class="img-sheet-box" role="dialog" aria-modal="true" aria-label="이미지 저장">
+      <img id="img-sheet-img" alt="저장할 이미지">
+      <button class="btn primary" id="img-sheet-share">📷 사진에 저장하기</button>
+      <p class="img-sheet-hint" id="img-sheet-hint">이미지를 길게 눌러도 저장할 수 있어요</p>
+      <button class="btn ghost small" id="img-sheet-close">닫기</button>
+    </div>
+  </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </main>
 </body>

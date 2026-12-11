@@ -95,13 +95,39 @@ async function saveImage(el, filename) {
         doc.head.appendChild(st);
       },
     });
+    const dataUrl = canvas.toDataURL('image/png');
+    // 휴대폰: 내려받으면 아이폰은 파일 앱으로 가서 찾기 어렵다 → 미리보기를 띄워
+    // 공유 창(「이미지 저장」 = 사진첩) 또는 길게 눌러 저장하게 한다
+    if (window.matchMedia('(pointer: coarse)').matches) {
+      const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
+      openImageSheet(dataUrl, blob ? new File([blob], filename, { type: 'image/png' }) : null);
+      return;
+    }
     const a = document.createElement('a');
-    a.href = canvas.toDataURL('image/png');
+    a.href = dataUrl;
     a.download = filename;
     a.click();
   } catch {
     toast('이미지를 만들지 못했어요. 화면 캡처를 이용해 주세요.');
   }
+}
+
+/* ---------- 휴대폰 이미지 저장 시트 ---------- */
+let sheetFile = null;
+function openImageSheet(dataUrl, file) {
+  sheetFile = file;
+  $('img-sheet-img').src = dataUrl;
+  const canShareFile = !!(file && navigator.canShare && navigator.canShare({ files: [file] }));
+  $('img-sheet-share').hidden = !canShareFile;
+  $('img-sheet-hint').textContent = canShareFile
+    ? '공유 창에서 「이미지 저장」을 누르면 사진첩에 저장돼요. 이미지를 길게 눌러도 저장할 수 있어요.'
+    : '이미지를 길게 눌러 「사진 앱에 저장」을 골라 주세요.';
+  $('img-sheet').hidden = false;
+}
+function closeImageSheet() {
+  $('img-sheet').hidden = true;
+  $('img-sheet-img').removeAttribute('src');
+  sheetFile = null;
 }
 
 const charLabel = t => `${CHARACTERS[t].emoji} ${CHARACTERS[t].animal} (${t})`;
@@ -554,6 +580,16 @@ function bind() {
   });
   $('team-name').addEventListener('input', renderTeam);
   $('copybox-close').onclick = () => { $('copybox').hidden = true; };
+  // 공유는 이 버튼을 누른 그 순간에 연다 (사파리는 사용자 동작 안에서만 허용)
+  $('img-sheet-share').onclick = () => {
+    if (!sheetFile) return;
+    navigator.share({ files: [sheetFile] }).catch(err => {
+      if (err && err.name !== 'AbortError') toast('공유 창을 열지 못했어요. 이미지를 길게 눌러 저장해 주세요.');
+    });
+  };
+  $('img-sheet-close').onclick = closeImageSheet;
+  $('img-sheet').addEventListener('click', e => { if (e.target === $('img-sheet')) closeImageSheet(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('img-sheet').hidden) closeImageSheet(); });
   if (!window.html2canvas) document.querySelectorAll('[data-needs-canvas]').forEach(b => { b.hidden = true; });
 }
 
