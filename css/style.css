@@ -135,6 +135,13 @@ input, select {
   font: inherit; color: var(--ink); min-height: 46px; padding: 8px 12px;
   border: var(--line); border-radius: 12px; background: var(--paper); width: 100%; min-width: 0;
 }
+/* select 기본 화살표는 오른쪽 끝에 붙어서, 직접 그린 화살표를 안쪽으로 들여 놓는다 */
+select {
+  -webkit-appearance: none; appearance: none;
+  padding-right: 34px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%231F2A44' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center; background-size: 12px 8px;
+}
 .members { display: grid; gap: 10px; margin-bottom: 12px; }
 .member { display: grid; grid-template-columns: 40px 1fr 1.25fr 40px; gap: 6px; align-items: center; }
 .member .m-emo { font-size: 28px; text-align: center; }
