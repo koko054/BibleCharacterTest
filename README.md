@@ -30,5 +30,4 @@ python3 -m http.server 8000
 - 조 궁합: 조 화면의 "조 링크 복사" 버튼 (조원 이름과 캐릭터가 링크 안에 담겨요. 서버에 저장되지 않습니다)
 
 ## 참고
-- 조사 자료: `research/`
 - 설계 문서: `docs/superpowers/specs/`

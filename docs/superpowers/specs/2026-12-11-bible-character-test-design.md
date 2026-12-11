@@ -11,7 +11,7 @@
 배포: GitHub Pages (공개 URL). 정적 파일만 사용.
 
 벤치마크:
-- IVF 성경 인물 MBTI (research/ivf_analysis.md): 4축 × 다수결 → 16유형 = 성경 인물 16명
+- IVF 성경 인물 MBTI (https://ivf.or.kr/mbti/): 4축 × 다수결 → 16유형 = 성경 인물 16명
 - 케미러닝 (yul-cmd.github.io/chemi-learning): 개인 캐릭터 + 팀 궁합 점수 + 팀 유형 + 부족/과다 경고
 
 ## 목표 / 비목표 / 안티목표
