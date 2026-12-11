@@ -287,20 +287,3 @@ body { word-break: keep-all; overflow-wrap: anywhere; }
 .rc-list dt { font-family: var(--display); font-size: 17px; margin-top: 10px; }
 .rc-list dd { margin: 0; padding: 8px 12px; background: var(--sky); border-radius: 12px; white-space: pre-line; font-size: 15px; }
 #rules-none .btn { margin-top: 12px; }
-
-/* 휴대폰 이미지 저장 시트 */
-.img-sheet {
-  position: fixed; inset: 0; z-index: 20; background: rgba(31, 42, 68, .55);
-  display: grid; place-items: center; padding: 16px;
-}
-.img-sheet-box {
-  width: 100%; max-width: 420px; max-height: 100%; overflow: auto;
-  background: var(--paper); border: var(--line); border-radius: 20px; box-shadow: var(--pop);
-  padding: 14px; display: grid; gap: 10px; text-align: center;
-}
-.img-sheet-box img {
-  display: block; width: 100%; max-height: 62vh; object-fit: contain;
-  border: 2px solid var(--ink); border-radius: 12px; background: var(--sky);
-  -webkit-touch-callout: default;
-}
-.img-sheet-hint { font-size: 14px; margin: 0; }
