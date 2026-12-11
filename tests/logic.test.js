@@ -13,20 +13,21 @@ test('TYPES has the 16 MBTI types', () => {
 });
 
 const AXES4 = [['E', 'I'], ['S', 'N'], ['T', 'F'], ['J', 'P']];
-// 축당 5문항, a = 첫 글자. weights[axis] 로 가중치 지정
+// 축당 5문항, 선택지 0 = 첫 글자, 1 = 둘째 글자. weights[axis] 로 문항별 가중치 지정
 function makeQs(weights = {}) {
   const qs = [];
   for (const [a, b] of AXES4) {
     const w = weights[a] || [1, 1, 1, 1, 1];
-    for (let i = 0; i < 5; i++) qs.push({ a: { t: '', v: a }, b: { t: '', v: b }, weight: w[i] });
+    for (let i = 0; i < 5; i++) qs.push({ axis: a + b, choices: [{ t: '', v: a, w: w[i] }, { t: '', v: b, w: w[i] }] });
   }
   return qs;
 }
-const answersFor = (qs, perAxis) => qs.map((q, i) => perAxis[AXES4.findIndex(x => x[0] === q.a.v)][i % 5]);
+// 축별 글자 목록 → 선택지 번호 목록
+const answersFor = (qs, perAxis) => qs.map((q, i) => q.choices.findIndex(c => c.v === perAxis[AXES4.findIndex(x => x[0] === q.choices[0].v)][i % 5]));
 
 test('scoreAnswers: all first letters -> ESTJ with ratio 1', () => {
   const qs = makeQs();
-  const r = scoreAnswers(qs.map(q => q.a.v), qs);
+  const r = scoreAnswers(qs.map(() => 0), qs);
   assert.deepEqual(r, { type: 'ESTJ', ratios: { EI: 1, SN: 1, TF: 1, JP: 1 } });
 });
 
@@ -49,6 +50,20 @@ test('scoreAnswers: weighted tie follows the first question of that axis', () =>
   const major = scoreAnswers(answersFor(qs, [['E', 'I', 'I', 'E', 'E'], ...rest]), qs);
   assert.equal(major.type, 'ESTJ');
   assert.equal(major.ratios.EI, 0.75);
+});
+
+test('scoreAnswers: four choices add their own weights per letter', () => {
+  const four = { axis: 'EI', choices: [{ v: 'E', w: 2 }, { v: 'E', w: 1 }, { v: 'I', w: 1 }, { v: 'I', w: 2 }] };
+  const two = l => ({ axis: l, choices: [{ v: l[0], w: 1 }, { v: l[1], w: 1 }] });
+  const qs = [four, four, four, two('SN'), two('TF'), two('JP')];
+  // E 강(2) + I 약(1) + I 약(1) → E 2 : I 2 동점 → 첫 문항 E
+  let r = scoreAnswers([0, 2, 2, 0, 0, 0], qs);
+  assert.equal(r.type, 'ESTJ');
+  assert.equal(r.ratios.EI, 0.5);
+  // I 강(2) + E 강(2) + I 약(1) → E 2 : I 3 → I, 비율 0.4
+  r = scoreAnswers([3, 0, 2, 1, 1, 1], qs);
+  assert.equal(r.type, 'INFP');
+  assert.equal(r.ratios.EI, 0.4);
 });
 
 test('subType flips the closest axis within threshold', () => {

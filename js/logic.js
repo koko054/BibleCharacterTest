@@ -10,18 +10,19 @@ export const TEMP_ORDER = ['NF', 'NT', 'SJ', 'SP'];
 
 const AXIS_KEYS = ['EI', 'SN', 'TF', 'JP'];
 
-// answers[i] = i번째 문항에서 고른 글자. 가중치 합이 큰 쪽, 동점이면 그 축 첫 문항의 답
+// answers[i] = i번째 문항에서 고른 선택지 번호(0부터). 축마다 고른 선택지의 가중치를 글자별로 더해
+// 큰 쪽이 결과, 동점이면 그 축 첫 문항에서 고른 글자. 비율 = 첫 글자 합 / 전체 합
 export function scoreAnswers(answers, questions) {
   let type = '';
   const ratios = {};
   AXES.forEach(([a, b], k) => {
     let wa = 0, wb = 0, first = null;
     questions.forEach((q, i) => {
-      if (q.a.v !== a && q.a.v !== b) return;
-      const pick = answers[i];
-      if (pick === undefined) return;
-      if (first === null) first = pick;
-      if (pick === a) wa += q.weight; else if (pick === b) wb += q.weight;
+      if (q.axis !== a + b) return;
+      const c = q.choices[answers[i]];
+      if (!c) return;
+      if (first === null) first = c.v;
+      if (c.v === a) wa += c.w; else if (c.v === b) wb += c.w;
     });
     const total = wa + wb;
     ratios[AXIS_KEYS[k]] = total ? wa / total : 0.5;

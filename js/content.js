@@ -116,30 +116,47 @@ export function buildContent(texts) {
     return makeReader(file, texts[file], errors, cols);
   };
 
-  // questions
+  // questions: 선택지 c1~c4 (c1, c2 필수, c3, c4 는 선택). 선택지마다 글자와 가중치
   const QUESTIONS = [];
-  const qCols = ['emoji', 'question', 'a_text', 'a_letter', 'b_text', 'b_letter', 'weight'];
+  const qCols = ['emoji', 'question', 'c1_text', 'c1_letter', 'c1_weight', 'c2_text', 'c2_letter', 'c2_weight'];
   const qr = read('questions', qCols);
   if (qr) {
     const before = errors.length;
     for (const row of qr.rows) {
-      if (!qr.need(row, qCols.filter(c => c !== 'weight'))) continue;
-      const a = row.cells.a_letter.toUpperCase(), b = row.cells.b_letter.toUpperCase();
-      if (!AXIS_OF[a] || !AXIS_OF[b] || AXIS_OF[a] !== AXIS_OF[b] || a === b) {
-        errors.push(`${qr.where(row)}: a_letter(${a})와 b_letter(${b})는 같은 축의 서로 다른 글자여야 해요 (E/I, S/N, T/F, J/P)`);
+      if (!qr.need(row, ['emoji', 'question', 'c1_text', 'c1_letter', 'c2_text', 'c2_letter'])) continue;
+      const cell = k => (row.cells[k] || '').trim();
+      const choices = [];
+      let bad = false;
+      for (let n = 1; n <= 4 && !bad; n++) {
+        const t = cell(`c${n}_text`), l = cell(`c${n}_letter`).toUpperCase(), wRaw = cell(`c${n}_weight`);
+        if (!t) {
+          if (l || wRaw) { errors.push(`${qr.where(row)}: c${n}_text 칸이 비어 있어요 (선택지를 지우려면 c${n}_letter, c${n}_weight 칸도 비워 주세요)`); bad = true; }
+          continue;
+        }
+        if (!l) { errors.push(`${qr.where(row)}: c${n}_letter 칸이 비어 있어요`); bad = true; continue; }
+        const w = wRaw === '' ? 1 : Number(wRaw);
+        if (!Number.isFinite(w) || w <= 0) {
+          errors.push(`${qr.where(row)}: c${n}_weight는 0보다 큰 숫자여야 해요 (지금 값: ${wRaw})`); bad = true; continue;
+        }
+        choices.push({ t, v: l, w });
+      }
+      if (bad) continue;
+      const axes = new Set(choices.map(c => AXIS_OF[c.v]));
+      if (axes.has(undefined) || axes.size !== 1) {
+        errors.push(`${qr.where(row)}: 선택지 글자(${choices.map(c => c.v).join(', ')})는 모두 같은 축이어야 해요 (E/I, S/N, T/F, J/P 중 하나)`);
         continue;
       }
-      const wRaw = row.cells.weight;
-      const weight = wRaw === '' ? 1 : Number(wRaw);
-      if (!Number.isFinite(weight) || weight <= 0) {
-        errors.push(`${qr.where(row)}: weight는 0보다 큰 숫자여야 해요 (지금 값: ${wRaw})`);
+      const axis = [...axes][0];
+      const [x, y] = axis.split('/');
+      if (!choices.some(c => c.v === x) || !choices.some(c => c.v === y)) {
+        errors.push(`${qr.where(row)}: 선택지에 ${x}와 ${y}가 둘 다 한 번 이상 있어야 해요`);
         continue;
       }
-      QUESTIONS.push({ emo: row.cells.emoji, q: row.cells.question, a: { t: row.cells.a_text, v: a }, b: { t: row.cells.b_text, v: b }, weight });
+      QUESTIONS.push({ emo: cell('emoji'), q: cell('question'), axis: x + y, choices });
     }
     // 행 오류가 있으면 먼저 그것부터 고치게 하고, 축 검사는 건너뛴다
     if (errors.length === before) for (const axis of ['E/I', 'S/N', 'T/F', 'J/P']) {
-      if (!QUESTIONS.some(q => AXIS_OF[q.a.v] === axis)) errors.push(`content/questions.csv: ${axis} 축 문항이 하나도 없어요`);
+      if (!QUESTIONS.some(q => q.axis === axis.replace('/', ''))) errors.push(`content/questions.csv: ${axis} 축 문항이 하나도 없어요`);
     }
   }
 

@@ -108,16 +108,14 @@ function renderQ() {
   $('prog-fill').style.width = `${(cur / QUESTIONS.length) * 100}%`;
   $('q-emo').textContent = q.emo;
   $('q-text').textContent = q.q;
-  for (const [id, opt] of [['choice-a', q.a], ['choice-b', q.b]]) {
-    const b = $(id);
-    b.querySelector('span').textContent = opt.t;
-    b.classList.toggle('picked', answers[cur] === opt.v);
-  }
+  // 선택지 수(2~4)만큼 A, B, C, D 버튼
+  $('choices').innerHTML = q.choices.map((c, i) => `
+    <button class="choice${answers[cur] === i ? ' picked' : ''}" data-choice="${i}"><b>${'ABCD'[i]}</b><span>${esc(c.t)}</span></button>`).join('');
   $('btn-prev').hidden = cur === 0;
 }
 
-function pick(side) {
-  answers[cur] = QUESTIONS[cur][side].v;
+function pick(i) {
+  answers[cur] = i;
   if (cur < QUESTIONS.length - 1) {
     cur++;
     renderQ();
@@ -296,8 +294,10 @@ function bind() {
   $('btn-start').onclick = startQuiz;
   $('btn-mine').onclick = () => { const t = getMine(); if (t) { history.replaceState(null, '', `${baseUrl()}?type=${t}`); renderResult(t, false, getRatios()); } };
   $('btn-team-from-start').onclick = () => openTeam();
-  $('choice-a').onclick = () => pick('a');
-  $('choice-b').onclick = () => pick('b');
+  $('choices').onclick = e => {
+    const b = e.target.closest('[data-choice]');
+    if (b) pick(Number(b.dataset.choice));
+  };
   $('btn-prev').onclick = () => { if (cur > 0) { cur--; renderQ(); } };
   $('btn-retry').onclick = startQuiz;
   $('btn-to-team').onclick = () => {

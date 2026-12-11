@@ -7,11 +7,12 @@ const csv = rows => rows.map(r => r.map(v => /[",\n]/.test(v) ? `"${v.replace(/"
 export function validTexts() {
   return {
     questions: '# 주석\n' + csv([
-      ['emoji', 'question', 'a_text', 'a_letter', 'b_text', 'b_letter', 'weight'],
-      ['👋', 'q1', 'a', 'E', 'b', 'I', ''],
-      ['📖', 'q2', 'a', 'N', 'b', 'S', '1'],
-      ['😮', 'q3', 'a', 'T', 'b', 'F', '1.5'],
-      ['🎒', 'q4', 'a', 'P', 'b', 'J', '1']
+      ['emoji', 'question', 'c1_text', 'c1_letter', 'c1_weight', 'c2_text', 'c2_letter', 'c2_weight',
+        'c3_text', 'c3_letter', 'c3_weight', 'c4_text', 'c4_letter', 'c4_weight'],
+      ['👋', 'q1', 'a', 'E', '2', 'b', 'E', '', 'c', 'I', '1', 'd', 'I', '2'],
+      ['📖', 'q2', 'a', 'N', '1', 'b', 'S', '1', '', '', '', '', '', ''],
+      ['😮', 'q3', 'a', 'T', '1.5', 'b', 'F', '1.5', '', '', '', '', '', ''],
+      ['🎒', 'q4', 'a', 'P', '', 'b', 'J', '', 'c', 'J', '0.5', '', '', '']
     ]),
     characters: csv([
       ['type', 'animal', 'emoji', 'title', 'color', 'summary', 'shine1', 'shine2', 'shine3', 'role1', 'role2', 'role3',

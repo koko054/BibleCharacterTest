@@ -28,9 +28,12 @@ test('valid fixture builds without errors', () => {
   const { content, errors } = buildContent(validTexts());
   assert.deepEqual(errors, []);
   assert.equal(content.QUESTIONS.length, 4);
-  assert.equal(content.QUESTIONS[0].weight, 1);
-  assert.equal(content.QUESTIONS[2].weight, 1.5);
-  assert.deepEqual(content.QUESTIONS[1].a, { t: 'a', v: 'N' });
+  assert.deepEqual(content.QUESTIONS[0], { emo: '👋', q: 'q1', axis: 'EI', choices: [
+    { t: 'a', v: 'E', w: 2 }, { t: 'b', v: 'E', w: 1 }, { t: 'c', v: 'I', w: 1 }, { t: 'd', v: 'I', w: 2 }] });
+  assert.deepEqual(content.QUESTIONS[1].choices, [{ t: 'a', v: 'N', w: 1 }, { t: 'b', v: 'S', w: 1 }]);
+  assert.equal(content.QUESTIONS[1].axis, 'SN');
+  assert.equal(content.QUESTIONS[2].choices[0].w, 1.5);
+  assert.equal(content.QUESTIONS[3].choices.length, 3);
   const c = content.CHARACTERS.ENFP;
   assert.equal(c.person, '인물ENFP');
   assert.equal(c.personWhy, '이유');
@@ -45,17 +48,40 @@ test('valid fixture builds without errors', () => {
   assert.deepEqual(content.SETTINGS, DEFAULT_SETTINGS);
 });
 
-test('question letters must be opposite letters of the same axis, with line number', () => {
-  const { errors } = buildContent(withCell(validTexts(), 'questions', 0, 'b_letter', 'S'));
+test('question letters must all be on one axis, with line number', () => {
+  const { errors } = buildContent(withCell(validTexts(), 'questions', 0, 'c3_letter', 'S'));
   assert.equal(errors.length, 1);
   assert.ok(errors[0].startsWith('content/questions.csv 3번째 줄'), errors[0]);
+  assert.match(errors[0], /같은 축/);
 });
 
-test('weight must be a positive number', () => {
+test('a question must offer both letters of its axis', () => {
+  const t = withCell(withCell(validTexts(), 'questions', 0, 'c3_letter', 'E'), 'questions', 0, 'c4_letter', 'E');
+  const { errors } = buildContent(t);
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /3번째 줄.*E.*I/);
+});
+
+test('choices 1 and 2 are required; a choice with text needs a letter', () => {
+  const noC2 = buildContent(withCell(validTexts(), 'questions', 1, 'c2_text', ''));
+  assert.equal(noC2.errors.length, 1);
+  assert.match(noC2.errors[0], /c2_text/);
+  const noLetter = buildContent(withCell(validTexts(), 'questions', 3, 'c3_letter', ''));
+  assert.equal(noLetter.errors.length, 1);
+  assert.match(noLetter.errors[0], /c3_letter/);
+});
+
+test('a letter or weight without text is reported, not silently dropped', () => {
+  const { errors } = buildContent(withCell(validTexts(), 'questions', 3, 'c3_text', ''));
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /c3_text/);
+});
+
+test('choice weight must be a positive number', () => {
   for (const w of ['0', '-1', 'abc']) {
-    const { errors } = buildContent(withCell(validTexts(), 'questions', 1, 'weight', w));
+    const { errors } = buildContent(withCell(validTexts(), 'questions', 1, 'c2_weight', w));
     assert.equal(errors.length, 1, w);
-    assert.match(errors[0], /weight/);
+    assert.match(errors[0], /c2_weight/);
   }
 });
 
@@ -170,7 +196,7 @@ test('chooseContent prefers a valid sheet, filling unconfigured files from local
 
 test('chooseContent falls back to all local files when the sheet has errors', () => {
   const local = validTexts();
-  const broken = withCell(local, 'questions', 0, 'a_letter', '').questions;
+  const broken = withCell(local, 'questions', 0, 'c1_letter', '').questions;
   const r = chooseContent(local, { questions: broken }, []);
   assert.equal(r.source, 'local');
   assert.equal(r.content.QUESTIONS[0].q, 'q1');

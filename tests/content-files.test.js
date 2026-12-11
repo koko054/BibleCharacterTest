@@ -16,15 +16,21 @@ test('every csv starts with a # comment line', () => {
   for (const f of CONTENT_FILES) assert.ok(texts[f].replace(/^﻿/, '').startsWith('#'), f);
 });
 
-test('20 questions, 5 per axis, no axis twice in a row, A side mixed', () => {
+test('20 questions, 5 per axis, no axis twice in a row, first choice side mixed', () => {
   const q = content.QUESTIONS;
   assert.equal(q.length, 20);
   const per = {};
-  q.forEach(x => { per[AXIS_OF[x.a.v]] = (per[AXIS_OF[x.a.v]] || 0) + 1; });
+  q.forEach(x => { per[x.axis] = (per[x.axis] || 0) + 1; });
   assert.deepEqual(per, { EI: 5, SN: 5, TF: 5, JP: 5 });
-  for (let i = 1; i < q.length; i++) assert.notEqual(AXIS_OF[q[i].a.v], AXIS_OF[q[i - 1].a.v], `Q${i}-Q${i + 1}`);
-  const firstA = q.filter(x => 'ESTJ'.includes(x.a.v)).length;
+  for (let i = 1; i < q.length; i++) assert.notEqual(q[i].axis, q[i - 1].axis, `Q${i}-Q${i + 1}`);
+  const firstA = q.filter(x => 'ESTJ'.includes(x.choices[0].v)).length;
   assert.ok(firstA >= 1 && firstA <= 19);
+});
+
+test('question 1 is the 4-choice example with stronger ends', () => {
+  const q = content.QUESTIONS[0];
+  assert.equal(q.choices.length, 4);
+  assert.deepEqual(q.choices.map(c => c.v + c.w), ['E2', 'E1', 'I1', 'I2']);
 });
 
 const MAPPING = {
