@@ -44,6 +44,10 @@
       <h1>나는 어떤<br>동물일까?</h1>
       <p class="lead" id="start-lead">질문에 답하면 나와 닮은 동물 캐릭터와, 나와 성향이 닮은 성경 인물을 알려 줘요. 조원들 결과를 모으면 우리 조 궁합도 볼 수 있어요.</p>
     </div>
+    <label class="field">
+      <span>내 이름</span>
+      <input id="tester-name" maxlength="12" placeholder="결과를 공유할 때 함께 보여요 (선택)" autocomplete="nickname" enterkeyhint="go">
+    </label>
     <div class="actions">
       <button class="btn primary" id="btn-start">테스트 시작하기</button>
       <button class="btn" id="btn-mine" hidden>내 결과 다시 보기</button>
@@ -87,7 +91,7 @@
     </div>
 
     <div class="block">
-      <h3>이럴 때 빛나요</h3>
+      <h3 id="res-shine-title">이럴 때 빛나요</h3>
       <ul class="ticks" id="res-shine"></ul>
     </div>
     <div class="block">
@@ -95,7 +99,7 @@
       <div class="chips" id="res-roles"></div>
     </div>
     <div class="block ask">
-      <h3>나에게 이렇게 물어봐 주세요</h3>
+      <h3 id="res-ask-title">나에게 이렇게 물어봐 주세요</h3>
       <ul class="bubbles" id="res-ask"></ul>
     </div>
     <div class="block">
@@ -103,14 +107,14 @@
       <p class="prayer" id="res-prayer"></p>
     </div>
     <div class="block person-card">
-      <p class="person-label">나와 닮은 성경 인물</p>
+      <p class="person-label" id="res-person-label">나와 닮은 성경 인물</p>
       <h3 id="res-person"></h3>
       <p id="res-person-why"></p>
       <p class="reading" id="res-reading"></p>
       <p class="verse"><b id="res-verse-ref"></b> <span id="res-verse-gist"></span></p>
     </div>
     <div class="block">
-      <h3>찰떡 짝꿍</h3>
+      <h3 id="res-mates-title">찰떡 짝꿍</h3>
       <div class="mates" id="res-mates"></div>
     </div>
 

@@ -46,6 +46,12 @@ export function subType(type, ratios, threshold) {
   return type.slice(0, best) + flipped + type.slice(best + 1);
 }
 
+// 테스터 이름: 앞뒤 공백·줄바꿈 정리, 최대 12자
+export const NAME_MAX = 12;
+export function cleanName(s) {
+  return [...String(s ?? '').replace(/\s+/g, ' ').trim()].slice(0, NAME_MAX).join('').trim();
+}
+
 export function parseType(s) {
   if (!s) return null;
   const t = String(s).trim().toUpperCase();

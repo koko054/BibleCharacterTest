@@ -1,7 +1,7 @@
 import {
   TYPES, TEMP_ORDER, scoreAnswers, parseType, temperament, pairScore, grade, topMatches,
   pairKey, teamScore, teamType, missingTemps, axisCounts, axisComments, bestAndWorst,
-  encodeTeam, decodeTeam, decodeTeamName, subType
+  encodeTeam, decodeTeam, decodeTeamName, subType, cleanName
 } from './logic.js';
 import { CONTENT_FILES, parseSources, chooseContent } from './content.js';
 
@@ -11,6 +11,7 @@ let QUESTIONS, CHARACTERS, TEMPS, TEMP_PAIRS, TEAM_TYPES, AXIS_COMMENTS, SETTING
 const MAX_MEMBERS = 12;
 const STORE_KEY = 'bct.mine';
 const RATIO_KEY = 'bct.ratios';
+const NAME_KEY = 'bct.name';
 const AXIS_LABELS = [['EI', 'E', 'I', '외향', '내향'], ['SN', 'S', 'N', '현실', '상상'], ['TF', 'T', 'F', '논리', '감성'], ['JP', 'J', 'P', '계획', '즉흥']];
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -28,6 +29,17 @@ function setMine(t, ratios) {
     localStorage.setItem(RATIO_KEY, JSON.stringify(ratios));
   } catch { /* 저장 못 해도 동작에는 문제 없음 */ }
 }
+function getName() {
+  try { return cleanName(localStorage.getItem(NAME_KEY)); } catch { return ''; }
+}
+function setName(n) {
+  try { localStorage.setItem(NAME_KEY, n); } catch { /* 저장 못 해도 동작에는 문제 없음 */ }
+}
+// 결과 링크: ?type=ENFP&name=이름 (이름이 없으면 type 만)
+function resultUrl(type, name) {
+  return `${baseUrl()}?type=${type}${name ? `&name=${encodeURIComponent(name)}` : ''}`;
+}
+
 function getRatios() {
   try {
     const r = JSON.parse(localStorage.getItem(RATIO_KEY));
@@ -91,11 +103,13 @@ const charLabel = t => `${CHARACTERS[t].emoji} ${CHARACTERS[t].animal} (${t})`;
 function goStart() {
   history.replaceState(null, '', baseUrl());
   $('btn-mine').hidden = !getMine();
+  $('tester-name').value = getName();
   show('sc-start');
 }
 
 /* ---------- 질문 ---------- */
 function startQuiz() {
+  setName(cleanName($('tester-name').value));
   answers = [];
   cur = 0;
   renderQ();
@@ -111,7 +125,8 @@ function renderQ() {
   // 선택지 수(2~4)만큼 A, B, C, D 버튼
   $('choices').innerHTML = q.choices.map((c, i) => `
     <button class="choice${answers[cur] === i ? ' picked' : ''}" data-choice="${i}"><b>${'ABCD'[i]}</b><span>${esc(c.t)}</span></button>`).join('');
-  $('btn-prev').hidden = cur === 0;
+  // 첫 질문에서는 처음 화면으로 돌아가는 버튼
+  $('btn-prev').textContent = cur === 0 ? '처음 화면으로' : '이전 질문';
 }
 
 function pick(i) {
@@ -123,16 +138,25 @@ function pick(i) {
   }
   const { type, ratios } = scoreAnswers(answers, QUESTIONS);
   setMine(type, ratios);
-  history.replaceState(null, '', `${baseUrl()}?type=${type}`);
-  renderResult(type, false, ratios);
+  const name = getName();
+  history.replaceState(null, '', resultUrl(type, name));
+  renderResult(type, false, ratios, name);
 }
 
 /* ---------- 개인 결과 ---------- */
 // ratios 가 있으면 성향 비율과 서브 캐릭터를 보여 준다 (남의 결과 링크에선 null)
-function renderResult(type, shared, ratios) {
+// name 이 있으면 이미지에 찍히는 첫 줄에 이름을 넣고, 남의 결과에선 '나' 대신 이름으로 부른다
+function renderResult(type, shared, ratios, name = '') {
   const c = CHARACTERS[type];
   const temp = TEMPS[temperament(type)];
-  $('res-eyebrow').textContent = shared ? '친구와 닮은 동물은' : '나와 닮은 동물은';
+  const who = name ? `${name}님` : (shared ? '친구' : '나');      // 첫 줄(이미지)
+  const you = shared ? (name ? `${name}님` : '친구') : '나';      // 아래 카드 제목
+  const josa = (w, a, b) => (hasBatchim(w) ? a : b);
+  $('res-eyebrow').textContent = `${who}${josa(who, '과', '와')} 닮은 동물은`;
+  $('res-shine-title').textContent = shared ? `${you}${josa(you, '이', '가')} 빛나는 순간` : '이럴 때 빛나요';
+  $('res-ask-title').textContent = `${you}에게 이렇게 물어봐 주세요`;
+  $('res-person-label').textContent = `${you}${josa(you, '과', '와')} 닮은 성경 인물`;
+  $('res-mates-title').textContent = shared ? `${you}의 찰떡 짝꿍` : '찰떡 짝꿍';
   $('res-tag').style.setProperty('--accent', c.color);
   $('res-emoji').textContent = c.emoji;
   $('res-name').textContent = c.title;
@@ -172,7 +196,10 @@ function renderResult(type, shared, ratios) {
     return `<div class="mate"><span class="e">${esc(m.emoji)}</span>${esc(m.animal)}<small>${t} · ${pairScore(type, t, SETTINGS)}점</small></div>`;
   }).join('');
   $('btn-retry').textContent = shared ? '나도 테스트하기' : '다시 하기';
+  $('btn-retry').dataset.shared = shared ? '1' : '';
   $('btn-copy-result').dataset.type = type;
+  $('btn-copy-result').dataset.name = name;
+  $('btn-save-result').dataset.name = name;
   const tag = $('res-tag');
   tag.classList.remove('stamp'); void tag.offsetWidth; tag.classList.add('stamp');
   show('sc-result');
@@ -190,7 +217,7 @@ function openTeam(fromHash, teamName = '') {
     $('team-name').value = teamName.slice(0, 20);
   } else if (!members.length) {
     const mine = getMine();
-    members = [{ name: '', type: mine || '' }, { name: '', type: '' }];
+    members = [{ name: mine ? getName() : '', type: mine || '' }, { name: '', type: '' }];
   }
   renderMembers();
   renderTeam();
@@ -292,24 +319,36 @@ function pairCard(title, a, b, s) {
 /* ---------- 이벤트 ---------- */
 function bind() {
   $('btn-start').onclick = startQuiz;
-  $('btn-mine').onclick = () => { const t = getMine(); if (t) { history.replaceState(null, '', `${baseUrl()}?type=${t}`); renderResult(t, false, getRatios()); } };
+  $('tester-name').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) startQuiz(); });
+  $('btn-mine').onclick = () => {
+    const t = getMine();
+    if (!t) return;
+    const name = getName();
+    history.replaceState(null, '', resultUrl(t, name));
+    renderResult(t, false, getRatios(), name);
+  };
   $('btn-team-from-start').onclick = () => openTeam();
   $('choices').onclick = e => {
     const b = e.target.closest('[data-choice]');
     if (b) pick(Number(b.dataset.choice));
   };
-  $('btn-prev').onclick = () => { if (cur > 0) { cur--; renderQ(); } };
-  $('btn-retry').onclick = startQuiz;
+  $('btn-prev').onclick = () => { if (cur > 0) { cur--; renderQ(); } else goStart(); };
+  // 남의 결과에서 '나도 테스트하기' → 이름부터 적도록 시작 화면으로
+  $('btn-retry').onclick = () => { if ($('btn-retry').dataset.shared) goStart(); else { $('tester-name').value = getName(); startQuiz(); } };
   $('btn-to-team').onclick = () => {
     const t = getMine();
     if (t && members.length && !members.some(m => m.type === t)) {
       const empty = members.find(m => !m.type);
-      if (empty) empty.type = t; else if (members.length < MAX_MEMBERS) members.unshift({ name: '', type: t });
+      if (empty) { empty.type = t; if (!empty.name.trim()) empty.name = getName(); }
+      else if (members.length < MAX_MEMBERS) members.unshift({ name: getName(), type: t });
     }
     openTeam();
   };
-  $('btn-copy-result').onclick = e => copyText(`${baseUrl()}?type=${e.currentTarget.dataset.type}`, '결과 링크를 복사했어요!');
-  $('btn-save-result').onclick = () => saveImage($('result-capture'), 'my-bible-animal.png');
+  $('btn-copy-result').onclick = e => copyText(resultUrl(e.currentTarget.dataset.type, e.currentTarget.dataset.name), '결과 링크를 복사했어요!');
+  $('btn-save-result').onclick = e => {
+    const n = e.currentTarget.dataset.name;
+    saveImage($('result-capture'), n ? `${n}-bible-animal.png` : 'my-bible-animal.png');
+  };
   $('btn-copy-team').onclick = () => copyText(location.href, '조 링크를 복사했어요! 단톡방에 붙여 넣어 보세요.');
   $('btn-save-team').onclick = () => saveImage($('team-capture'), 'our-group.png');
   $('btn-home').onclick = goStart;
@@ -344,10 +383,13 @@ function bind() {
 function route() {
   const fromHash = decodeTeam(location.hash);
   if (fromHash.length) { openTeam(fromHash, decodeTeamName(location.hash)); return; }
-  const shared = parseType(new URLSearchParams(location.search).get('type'));
+  const params = new URLSearchParams(location.search);
+  const shared = parseType(params.get('type'));
   if (shared) {
-    const mine = shared === getMine();
-    renderResult(shared, !mine, mine ? getRatios() : null);
+    const name = cleanName(params.get('name'));
+    // 같은 유형이어도 이름이 다르면 친구 결과로 본다
+    const mine = shared === getMine() && (!name || name === getName());
+    renderResult(shared, !mine, mine ? getRatios() : null, name);
     return;
   }
   goStart();

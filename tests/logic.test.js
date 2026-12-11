@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  TYPES, scoreAnswers, parseType, temperament, pairScore, grade, topMatches,
+  TYPES, scoreAnswers, parseType, cleanName, temperament, pairScore, grade, topMatches,
   pairKey, teamScore, teamType, missingTemps, axisCounts, axisComments,
   bestAndWorst, encodeTeam, decodeTeam, decodeTeamName, subType
 } from '../js/logic.js';
@@ -205,4 +205,12 @@ test('team link without a name stays in the old format', () => {
   assert.equal(encodeTeam(m, '  '), 'team=a:ENFP');
   assert.equal(decodeTeamName('team=a:ENFP'), '');
   assert.equal(decodeTeamName('team=a:ENFP&name=%E0%A4%A'), '');
+});
+
+test('cleanName trims, collapses spaces and caps at 12 chars', () => {
+  assert.equal(cleanName('  김 도범 '), '김 도범');
+  assert.equal(cleanName('a\n\nb'), 'a b');
+  assert.equal(cleanName('가나다라마바사아자차카타파하'), '가나다라마바사아자차카타');
+  assert.equal(cleanName(null), '');
+  assert.equal(cleanName(undefined), '');
 });
