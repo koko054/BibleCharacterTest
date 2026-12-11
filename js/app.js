@@ -104,9 +104,26 @@ function renderCanvas(el) {
   });
 }
 
-async function saveImage(el, filename) {
+// 이미지를 만드는 동안 버튼에 로딩 표시
+function setBusy(btn, busy) {
+  if (!btn) return;
+  if (busy) {
+    if (btn.classList.contains('busy')) return;
+    btn.dataset.label = btn.textContent;
+    btn.classList.add('busy');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner" aria-hidden="true"></span>이미지 만드는 중…';
+  } else if (btn.classList.contains('busy')) {
+    btn.classList.remove('busy');
+    btn.disabled = false;
+    btn.textContent = btn.dataset.label;
+  }
+}
+
+async function saveImage(el, filename, btn) {
   if (!window.html2canvas) return;
-  if (SHARE_IMAGES) { shareImage(el, filename); return; }
+  if (SHARE_IMAGES) { shareImage(el, filename, btn); return; }
+  setBusy(btn, true);
   try {
     const canvas = await renderCanvas(el);
     const a = document.createElement('a');
@@ -115,6 +132,8 @@ async function saveImage(el, filename) {
     a.click();
   } catch {
     toast('이미지를 만들지 못했어요. 화면 캡처를 이용해 주세요.');
+  } finally {
+    setBusy(btn, false);
   }
 }
 
@@ -122,17 +141,25 @@ async function saveImage(el, filename) {
 // 사파리는 '누른 그 순간'에만 공유 창을 열어 준다. 이미지를 만드는 데 시간이 걸리므로
 // 화면 내용이 같으면 미리 만들어 둔 파일을 바로 공유하고, 늦어서 막히면 한 번 더 누르게 한다
 const imageCache = new Map();   // 캡처 영역 id → { sig, file }
+const imagePending = new Map(); // 캡처 영역 id → { sig, name, promise } (만드는 중)
 const captureSig = el => el.innerHTML;
 
-async function prepareImage(el, filename) {
+function prepareImage(el, filename) {
   const sig = captureSig(el);
   const hit = imageCache.get(el.id);
-  if (hit && hit.sig === sig && hit.file.name === filename) return hit.file;
-  const canvas = await renderCanvas(el);
-  const blob = await new Promise((ok, bad) => canvas.toBlob(b => (b ? ok(b) : bad(new Error('blob'))), 'image/png'));
-  const file = new File([blob], filename, { type: 'image/png' });
-  imageCache.set(el.id, { sig, file });
-  return file;
+  if (hit && hit.sig === sig && hit.file.name === filename) return Promise.resolve(hit.file);
+  const pend = imagePending.get(el.id);
+  if (pend && pend.sig === sig && pend.name === filename) return pend.promise;   // 미리 만들기가 진행 중이면 그걸 기다림
+  const promise = (async () => {
+    const canvas = await renderCanvas(el);
+    const blob = await new Promise((ok, bad) => canvas.toBlob(b => (b ? ok(b) : bad(new Error('blob'))), 'image/png'));
+    const file = new File([blob], filename, { type: 'image/png' });
+    imageCache.set(el.id, { sig, file });
+    return file;
+  })();
+  imagePending.set(el.id, { sig, name: filename, promise });
+  promise.finally(() => { if (imagePending.get(el.id)?.promise === promise) imagePending.delete(el.id); }).catch(() => {});
+  return promise;
 }
 
 function shareFile(file) {
@@ -142,10 +169,13 @@ function shareFile(file) {
   });
 }
 
-function shareImage(el, filename) {
+function shareImage(el, filename, btn) {
   const hit = imageCache.get(el.id);
   if (hit && hit.sig === captureSig(el) && hit.file.name === filename) { shareFile(hit.file); return; }
-  prepareImage(el, filename).then(shareFile).catch(() => toast('이미지를 만들지 못했어요. 화면 캡처를 이용해 주세요.'));
+  setBusy(btn, true);
+  prepareImage(el, filename)
+    .then(file => { setBusy(btn, false); shareFile(file); })
+    .catch(() => { setBusy(btn, false); toast('이미지를 만들지 못했어요. 화면 캡처를 이용해 주세요.'); });
 }
 
 // 화면이 뜬 뒤 미리 만들어 둔다 (도장 애니메이션이 끝난 뒤)
@@ -545,11 +575,11 @@ function bind() {
     openTeam();
   };
   $('btn-copy-result').onclick = e => copyText(resultUrl(e.currentTarget.dataset.type, e.currentTarget.dataset.name), '결과 링크를 복사했어요!');
-  $('btn-save-result').onclick = e => saveImage($('result-capture'), resultFilename(e.currentTarget.dataset.name));
+  $('btn-save-result').onclick = e => saveImage($('result-capture'), resultFilename(e.currentTarget.dataset.name), e.currentTarget);
   $('btn-copy-team').onclick = () => withFreshUrl(() => copyText(location.href, '조 링크를 복사했어요! 단톡방에 붙여 넣어 보세요.'));
   $('btn-copy-rules-text').onclick = () => withFreshUrl(() => copyText(rulesText(), '약속 글을 복사했어요! 단톡방에 붙여 넣어 보세요.'));
   $('btn-copy-rules-link').onclick = () => withFreshUrl(() => copyText(location.href, '약속 링크를 복사했어요!'));
-  $('btn-save-rules').onclick = () => saveImage($('rules-capture'), 'our-group-rules.png');
+  $('btn-save-rules').onclick = e => saveImage($('rules-capture'), 'our-group-rules.png', e.currentTarget);
   $('rules-form').addEventListener('input', e => {
     const t = e.target;
     if (t.dataset.rule) rules[t.dataset.rule] = t.value;
@@ -569,7 +599,7 @@ function bind() {
     field.value = next;
     field.dispatchEvent(new Event('input', { bubbles: true }));
   });
-  $('btn-save-team').onclick = () => saveImage($('team-capture'), 'our-group.png');
+  $('btn-save-team').onclick = e => saveImage($('team-capture'), 'our-group.png', e.currentTarget);
   $('btn-home').onclick = goStart;
   $('steps').addEventListener('click', e => {
     const b = e.target.closest('[data-step]');

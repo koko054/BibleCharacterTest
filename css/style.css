@@ -287,3 +287,13 @@ body { word-break: keep-all; overflow-wrap: anywhere; }
 .rc-list dt { font-family: var(--display); font-size: 17px; margin-top: 10px; }
 .rc-list dd { margin: 0; padding: 8px 12px; background: var(--sky); border-radius: 12px; white-space: pre-line; font-size: 15px; }
 #rules-none .btn { margin-top: 12px; }
+
+/* 이미지 만드는 중 */
+.btn.busy { cursor: progress; opacity: 1; }
+.spinner {
+  display: inline-block; width: 16px; height: 16px; margin-right: 8px; vertical-align: -2px;
+  border: 2.5px solid currentColor; border-right-color: transparent; border-radius: 50%;
+  animation: spin .7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2s; } }
