@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>내 안의 성경 동물 찾기</title>
+  <meta name="description" content="질문 12개로 찾는 나의 성경 인물 동물 캐릭터, 그리고 우리 조 궁합">
+  <meta property="og:title" content="내 안의 성경 동물 찾기">
+  <meta property="og:description" content="질문 12개로 찾는 나의 성경 인물 동물 캐릭터, 그리고 우리 조 궁합">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+<main class="wrap">
+
+  <!-- 시작 -->
+  <section class="screen" id="sc-start" hidden>
+    <div class="hero">
+      <div class="sticker-sheet" aria-hidden="true">
+        <span style="--r:-8deg">🐧</span><span style="--r:6deg">🦁</span><span style="--r:-4deg">🐑</span>
+        <span style="--r:9deg">🦊</span><span style="--r:-7deg">🐝</span><span style="--r:5deg">🦫</span>
+      </div>
+      <h1>내 안의<br>성경 동물 찾기</h1>
+      <p class="lead">질문 12개에 답하면 나와 닮은 성경 인물이 귀여운 동물로 나타나요. 조원들 결과를 모으면 우리 조 궁합도 볼 수 있어요.</p>
+    </div>
+    <div class="actions">
+      <button class="btn primary" id="btn-start">테스트 시작하기</button>
+      <button class="btn" id="btn-mine" hidden>내 결과 다시 보기</button>
+      <button class="btn ghost" id="btn-team-from-start">우리 조 궁합 보기</button>
+    </div>
+    <p class="fine">재미로 보는 테스트예요. 결과는 어디에도 저장되지 않아요.</p>
+  </section>
+
+  <!-- 질문 -->
+  <section class="screen" id="sc-quiz" hidden>
+    <div class="progress" aria-hidden="true"><i id="prog-fill"></i></div>
+    <p class="count" id="prog-count">1 / 12</p>
+    <div class="q-card">
+      <div class="q-emo" id="q-emo">👋</div>
+      <h2 id="q-text"></h2>
+    </div>
+    <div class="choices">
+      <button class="choice" id="choice-a"><b>A</b><span></span></button>
+      <button class="choice" id="choice-b"><b>B</b><span></span></button>
+    </div>
+    <button class="link-btn" id="btn-prev">이전 질문</button>
+  </section>
+
+  <!-- 개인 결과 -->
+  <section class="screen" id="sc-result" hidden>
+    <div id="result-capture" class="capture">
+      <p class="eyebrow" id="res-eyebrow">당신의 성경 속 부캐는</p>
+      <div class="nametag" id="res-tag">
+        <div class="nametag-head">HELLO, 나는</div>
+        <div class="nametag-body">
+          <div class="big-emoji" id="res-emoji"></div>
+          <h2 id="res-name"></h2>
+          <p class="nick" id="res-nick"></p>
+          <div class="badges" id="res-badges"></div>
+        </div>
+      </div>
+      <p class="summary" id="res-summary"></p>
+    </div>
+
+    <div class="block">
+      <h3>이럴 때 빛나요</h3>
+      <ul class="ticks" id="res-shine"></ul>
+    </div>
+    <div class="block">
+      <h3>소그룹에서 맡으면 좋은 역할</h3>
+      <div class="chips" id="res-roles"></div>
+    </div>
+    <div class="block ask">
+      <h3>나에게 이렇게 물어봐 주세요</h3>
+      <ul class="bubbles" id="res-ask"></ul>
+    </div>
+    <div class="block">
+      <h3 id="res-prayer-title"></h3>
+      <p class="prayer" id="res-prayer"></p>
+    </div>
+    <div class="block">
+      <h3>더 읽어볼 이야기</h3>
+      <p id="res-reading"></p>
+      <p class="verse"><b id="res-verse-ref"></b> <span id="res-verse-gist"></span></p>
+    </div>
+    <div class="block">
+      <h3>찰떡 짝꿍</h3>
+      <div class="mates" id="res-mates"></div>
+    </div>
+
+    <div class="actions">
+      <button class="btn primary" id="btn-to-team">우리 조 궁합 보러 가기</button>
+      <button class="btn" id="btn-save-result" data-needs-canvas>결과 이미지 저장</button>
+      <button class="btn" id="btn-copy-result">결과 링크 복사</button>
+      <button class="btn ghost" id="btn-retry">다시 하기</button>
+    </div>
+  </section>
+
+  <!-- 우리 조 궁합 -->
+  <section class="screen" id="sc-team" hidden>
+    <h1 class="page-title">우리 조 궁합</h1>
+    <p class="lead">조원 이름과 캐릭터를 넣으면 바로 궁합이 나와요. 조원은 2명부터 12명까지 넣을 수 있어요.</p>
+
+    <label class="field">
+      <span>조 이름 (선택)</span>
+      <input id="team-name" maxlength="20" placeholder="예: 3조, 사랑방">
+    </label>
+    <div id="members" class="members"></div>
+    <button class="btn small" id="btn-add">+ 조원 추가</button>
+
+    <div id="team-empty" class="empty">캐릭터를 고른 조원이 2명 이상이면 궁합이 나타나요.</div>
+
+    <div id="team-result" hidden>
+      <div id="team-capture" class="capture">
+        <div class="team-head">
+          <p class="eyebrow" id="team-title"></p>
+          <div class="score"><span id="team-score"></span><small>점</small></div>
+          <p class="grade" id="team-grade"></p>
+          <div class="roster" id="team-roster"></div>
+        </div>
+        <div class="block type-card">
+          <h3 id="team-type-name"></h3>
+          <p class="tag" id="team-type-tag"></p>
+          <p id="team-type-text"></p>
+          <p class="activity" id="team-type-activity"></p>
+        </div>
+      </div>
+
+      <div class="block">
+        <h3>기질 분포</h3>
+        <div id="temp-bars" class="bars"></div>
+      </div>
+      <div class="block">
+        <h3>성향 밸런스</h3>
+        <div id="axis-bars" class="axis"></div>
+      </div>
+      <div class="block" id="warn-block">
+        <h3>우리 조 주의보</h3>
+        <ul class="warns" id="team-warns"></ul>
+      </div>
+      <div id="pair-highlights"></div>
+      <details class="block all-pairs">
+        <summary>모든 짝 궁합 보기</summary>
+        <ul id="pair-list"></ul>
+      </details>
+
+      <div class="actions">
+        <button class="btn primary" id="btn-copy-team">조 링크 복사</button>
+        <button class="btn" id="btn-save-team" data-needs-canvas>조 결과 이미지 저장</button>
+      </div>
+    </div>
+    <button class="link-btn" id="btn-home">처음으로</button>
+  </section>
+
+  <div class="copybox" id="copybox" hidden>
+    <p>아래 주소를 길게 눌러 복사해 주세요.</p>
+    <input id="copybox-input" readonly>
+    <button class="btn small" id="copybox-close">닫기</button>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</main>
+</body>
+</html>
