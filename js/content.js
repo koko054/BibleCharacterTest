@@ -21,7 +21,8 @@ const AXIS_OF = { E: 'E/I', I: 'E/I', S: 'S/N', N: 'S/N', T: 'T/F', F: 'T/F', J:
 /* ---------- CSV ---------- */
 function splitRecords(text) {
   const records = [];
-  let field = '', record = [], inQuotes = false, line = 1, startLine = 1;
+  // line 은 엑셀에서 보이는 행 번호 (칸 안의 줄바꿈은 행을 늘리지 않음)
+  let field = '', record = [], inQuotes = false;
   const s = text.replace(/^﻿/, '');
   for (let i = 0; i < s.length; i++) {
     const ch = s[i];
@@ -29,7 +30,6 @@ function splitRecords(text) {
       if (ch === '"') {
         if (s[i + 1] === '"') { field += '"'; i++; } else inQuotes = false;
       } else {
-        if (ch === '\n') line++;
         field += ch;
       }
     } else if (ch === '"') {
@@ -39,13 +39,13 @@ function splitRecords(text) {
     } else if (ch === '\r') {
       // CRLF 의 \r 은 무시
     } else if (ch === '\n') {
-      record.push(field); records.push({ line: startLine, values: record });
-      field = ''; record = []; line++; startLine = line;
+      record.push(field); records.push({ line: records.length + 1, values: record });
+      field = ''; record = [];
     } else {
       field += ch;
     }
   }
-  if (field !== '' || record.length) { record.push(field); records.push({ line: startLine, values: record }); }
+  if (field !== '' || record.length) { record.push(field); records.push({ line: records.length + 1, values: record }); }
   return records;
 }
 
@@ -107,7 +107,14 @@ export function buildContent(texts) {
   for (const f of CONTENT_FILES) {
     if (typeof texts[f] !== 'string') errors.push(`content/${f}.csv 파일이 없어요`);
   }
-  const read = (file, cols) => (typeof texts[file] === 'string' ? makeReader(file, texts[file], errors, cols) : null);
+  const read = (file, cols) => {
+    if (typeof texts[file] !== 'string') return null;
+    if (texts[file].includes('\uFFFD')) {
+      errors.push(`content/${file}.csv: 한글이 깨졌어요. 엑셀에서 'CSV UTF-8(쉼표로 분리)' 형식으로 다시 저장해 주세요`);
+      return null;
+    }
+    return makeReader(file, texts[file], errors, cols);
+  };
 
   // questions
   const QUESTIONS = [];
@@ -191,6 +198,10 @@ export function buildContent(texts) {
       const v = Number(row.cells.value);
       if (row.cells.value === '' || !Number.isFinite(v)) {
         errors.push(`${sr.where(row)}: ${key} 값은 숫자여야 해요 (지금 값: ${row.cells.value})`);
+        continue;
+      }
+      if (key === 'sub_threshold' && (v < 0.5 || v > 1)) {
+        errors.push(`${sr.where(row)}: sub_threshold는 0.5에서 1 사이 소수로 써 주세요 (60%는 0.6, 지금 값: ${row.cells.value})`);
         continue;
       }
       SETTINGS[key] = v;

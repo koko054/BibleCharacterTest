@@ -105,3 +105,28 @@ test('missing file text is reported', () => {
   const { errors } = buildContent(t);
   assert.ok(errors.includes('content/settings.csv 파일이 없어요'));
 });
+
+test('broken encoding (U+FFFD) is reported per file', () => {
+  const t = validTexts();
+  const bad = { ...t, characters: t.characters.replace('제목', '��') };
+  const { errors } = buildContent(bad);
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /^content\/characters\.csv: 한글이 깨졌어요/);
+  assert.match(errors[0], /CSV UTF-8/);
+});
+
+test('line numbers count rows like Excel, not physical lines inside quoted cells', () => {
+  const r = parseCSV('# c\na,b\n"x\ny\nz",1\n\n2,3\n');
+  assert.equal(r.rows[0].line, 3);
+  assert.equal(r.rows[1].line, 5);
+});
+
+test('sub_threshold must be between 0.5 and 1', () => {
+  const t = validTexts();
+  for (const v of ['60', '0.4']) {
+    const { errors } = buildContent({ ...t, settings: `key,value,설명\nsub_threshold,${v},\n` });
+    assert.equal(errors.length, 1, v);
+    assert.match(errors[0], /sub_threshold/);
+  }
+  assert.deepEqual(buildContent({ ...t, settings: 'key,value,설명\nsub_threshold,0.5,\n' }).errors, []);
+});
