@@ -177,3 +177,22 @@ input, select {
   opacity: 0; pointer-events: none; transition: opacity .2s; font-size: 15px;
 }
 .toast.show { opacity: 1; }
+
+/* 로딩·오류 */
+.loading { text-align: center; font-family: var(--display); font-size: 20px; margin-top: 40vh; }
+#err-list li { word-break: keep-all; overflow-wrap: anywhere; }
+
+/* 성향 비율·서브 캐릭터 */
+.sub { margin-top: 14px; padding: 10px 14px; border: 2.5px dashed var(--ink); border-radius: 14px; }
+.sub .e { font-size: 26px; vertical-align: middle; margin-right: 4px; }
+
+/* 닮은 성경 인물 */
+.person-card { background: #FFF9E6; }
+.person-label { font-family: var(--display); font-size: 15px; margin-bottom: 2px; }
+.person-card h3 { font-size: 24px; }
+.person-card .reading { font-size: 15px; margin-bottom: 4px; }
+
+/* 한글은 단어 단위로 줄바꿈 */
+body { word-break: keep-all; overflow-wrap: anywhere; }
+.axis-row { grid-template-columns: 72px 1fr 72px; }
+.axis-row > span { white-space: nowrap; font-size: 13px; }

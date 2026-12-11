@@ -1,12 +1,17 @@
 import {
   TYPES, TEMP_ORDER, scoreAnswers, parseType, temperament, pairScore, grade, topMatches,
   pairKey, teamScore, teamType, missingTemps, axisCounts, axisComments, bestAndWorst,
-  encodeTeam, decodeTeam
+  encodeTeam, decodeTeam, subType
 } from './logic.js';
-import { QUESTIONS, CHARACTERS, TEMPS, TEMP_PAIRS, TEAM_TYPES, AXIS_COMMENTS } from './data.js';
+import { CONTENT_FILES, buildContent } from './content.js';
+
+// content/*.csv 에서 불러와 채워지는 데이터
+let QUESTIONS, CHARACTERS, TEMPS, TEMP_PAIRS, TEAM_TYPES, AXIS_COMMENTS, SETTINGS;
 
 const MAX_MEMBERS = 12;
 const STORE_KEY = 'bct.mine';
+const RATIO_KEY = 'bct.ratios';
+const AXIS_LABELS = [['EI', 'E', 'I', '외향', '내향'], ['SN', 'S', 'N', '현실', '상상'], ['TF', 'T', 'F', '논리', '감성'], ['JP', 'J', 'P', '계획', '즉흥']];
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -17,8 +22,17 @@ let members = [];
 function getMine() {
   try { return parseType(localStorage.getItem(STORE_KEY)); } catch { return null; }
 }
-function setMine(t) {
-  try { localStorage.setItem(STORE_KEY, t); } catch { /* 저장 못 해도 동작에는 문제 없음 */ }
+function setMine(t, ratios) {
+  try {
+    localStorage.setItem(STORE_KEY, t);
+    localStorage.setItem(RATIO_KEY, JSON.stringify(ratios));
+  } catch { /* 저장 못 해도 동작에는 문제 없음 */ }
+}
+function getRatios() {
+  try {
+    const r = JSON.parse(localStorage.getItem(RATIO_KEY));
+    return r && AXIS_LABELS.every(([k]) => typeof r[k] === 'number') ? r : null;
+  } catch { return null; }
 }
 
 function show(id) {
@@ -60,7 +74,7 @@ async function saveImage(el, filename) {
   }
 }
 
-const charLabel = t => `${CHARACTERS[t].emoji} ${CHARACTERS[t].person} (${t})`;
+const charLabel = t => `${CHARACTERS[t].emoji} ${CHARACTERS[t].animal} (${t})`;
 
 /* ---------- 시작 ---------- */
 function goStart() {
@@ -98,35 +112,55 @@ function pick(side) {
     renderQ();
     return;
   }
-  const type = scoreAnswers(answers);
-  setMine(type);
+  const { type, ratios } = scoreAnswers(answers, QUESTIONS);
+  setMine(type, ratios);
   history.replaceState(null, '', `${baseUrl()}?type=${type}`);
-  renderResult(type, false);
+  renderResult(type, false, ratios);
 }
 
 /* ---------- 개인 결과 ---------- */
-function renderResult(type, shared) {
+// ratios 가 있으면 성향 비율과 서브 캐릭터를 보여 준다 (남의 결과 링크에선 null)
+function renderResult(type, shared, ratios) {
   const c = CHARACTERS[type];
   const temp = TEMPS[temperament(type)];
-  $('res-eyebrow').textContent = shared ? '친구의 성경 속 부캐는' : '당신의 성경 속 부캐는';
+  $('res-eyebrow').textContent = shared ? '친구와 닮은 동물은' : '나와 닮은 동물은';
   $('res-tag').style.setProperty('--accent', c.color);
   $('res-emoji').textContent = c.emoji;
-  $('res-name').textContent = `${c.animal} ${c.person}`;
-  $('res-nick').textContent = c.nickname;
+  $('res-name').textContent = c.title;
+  $('res-nick').hidden = true;
   $('res-badges').innerHTML =
-    `<span class="badge">${type}</span><span class="badge" style="background:${temp.color}">${temp.emoji} ${esc(temp.name)}</span>`;
+    `<span class="badge">${type}</span><span class="badge" style="background:${esc(temp.color)}">${esc(temp.emoji)} ${esc(temp.name)}</span>`;
   $('res-summary').textContent = c.summary;
-  $('res-shine').innerHTML = c.shine.map(s => `<li>${esc(s)}</li>`).join('');
-  $('res-roles').innerHTML = c.roles.map(s => `<span class="chip">${esc(s)}</span>`).join('');
-  $('res-ask').innerHTML = c.askMe.map(s => `<li>${esc(s)}</li>`).join('');
-  $('res-prayer-title').textContent = `${c.emoji} ${c.person}${hasBatchim(c.person) ? '은' : '는'} 이렇게 기도해요`;
+
+  $('ratio-block').hidden = !ratios;
+  if (ratios) {
+    $('res-ratios').innerHTML = AXIS_LABELS.map(([k, , , la, lb]) => {
+      const pa = Math.round(ratios[k] * 100), pb = 100 - pa;
+      return `<div class="axis-row"><span>${la} ${pa}%</span>
+        <div class="split"><i style="width:${pa}%"></i><i style="width:${pb}%"></i></div>
+        <span>${pb}% ${lb}</span></div>`;
+    }).join('');
+    const sub = subType(type, ratios, SETTINGS.sub_threshold);
+    $('res-sub').hidden = !sub;
+    if (sub) {
+      const sc = CHARACTERS[sub];
+      $('res-sub').innerHTML = `<b>이런 모습도 있어요</b><br><span class="e">${esc(sc.emoji)}</span>${esc(sc.title)} (${sub})<br><small>한쪽으로 크게 기울지 않은 성향이 있어서, 이 캐릭터의 모습도 꽤 보여요.</small>`;
+    }
+  }
+
+  $('res-shine').innerHTML = c.shine.map(x => `<li>${esc(x)}</li>`).join('');
+  $('res-roles').innerHTML = c.roles.map(x => `<span class="chip">${esc(x)}</span>`).join('');
+  $('res-ask').innerHTML = c.askMe.map(x => `<li>${esc(x)}</li>`).join('');
+  $('res-prayer-title').textContent = `${c.emoji} ${c.animal}${hasBatchim(c.animal) ? '은' : '는'} 이렇게 기도해요`;
   $('res-prayer').textContent = c.prayer;
-  $('res-reading').textContent = `${c.person} 이야기가 궁금하다면 ${c.reading}을 읽어 보세요.`;
+  $('res-person').textContent = c.person;
+  $('res-person-why').textContent = c.personWhy;
+  $('res-reading').textContent = `더 읽어보기: ${c.reading}`;
   $('res-verse-ref').textContent = c.verse.ref;
   $('res-verse-gist').textContent = c.verse.gist;
-  $('res-mates').innerHTML = topMatches(type).map(t => {
+  $('res-mates').innerHTML = topMatches(type, 2, SETTINGS).map(t => {
     const m = CHARACTERS[t];
-    return `<div class="mate"><span class="e">${m.emoji}</span>${esc(m.animal)} ${esc(m.person)}<small>${t} · ${pairScore(type, t)}점</small></div>`;
+    return `<div class="mate"><span class="e">${esc(m.emoji)}</span>${esc(m.animal)}<small>${t} · ${pairScore(type, t, SETTINGS)}점</small></div>`;
   }).join('');
   $('btn-retry').textContent = shared ? '나도 테스트하기' : '다시 하기';
   $('btn-copy-result').dataset.type = type;
@@ -184,11 +218,11 @@ function renderTeam() {
   if (!enough) return;
 
   const types = active.map(m => m.type);
-  const score = teamScore(types);
+  const score = teamScore(types, SETTINGS);
   const tname = $('team-name').value.trim();
   $('team-title').textContent = `${tname || '우리 조'}의 궁합 점수`;
   $('team-score').textContent = score;
-  $('team-grade').textContent = grade(score);
+  $('team-grade').textContent = grade(score, SETTINGS);
   $('team-roster').innerHTML = active.map(m => `<span>${CHARACTERS[m.type].emoji} ${esc(m.name)}</span>`).join('');
 
   const tt = TEAM_TYPES[teamType(types)];
@@ -215,7 +249,7 @@ function renderTeam() {
   $('warn-block').hidden = warns.length === 0;
   $('team-warns').innerHTML = warns.map(w => `<li>${esc(w)}</li>`).join('');
 
-  const bw = bestAndWorst(active);
+  const bw = bestAndWorst(active, SETTINGS);
   const cards = [];
   if (active.length === 2) cards.push(['우리 둘의 케미', bw.best]);
   else {
@@ -226,9 +260,9 @@ function renderTeam() {
 
   const rows = [];
   for (let i = 0; i < active.length; i++) for (let j = i + 1; j < active.length; j++) {
-    const a = active[i], b = active[j], s = pairScore(a.type, b.type);
+    const a = active[i], b = active[j], s = pairScore(a.type, b.type, SETTINGS);
     const p = TEMP_PAIRS[pairKey(temperament(a.type), temperament(b.type))];
-    rows.push({ s, html: `<li><b>${CHARACTERS[a.type].emoji} ${esc(a.name)} ↔ ${CHARACTERS[b.type].emoji} ${esc(b.name)}</b> · ${s}점 ${grade(s)}<br>${esc(p.nick)}</li>` });
+    rows.push({ s, html: `<li><b>${CHARACTERS[a.type].emoji} ${esc(a.name)} ↔ ${CHARACTERS[b.type].emoji} ${esc(b.name)}</b> · ${s}점 ${grade(s, SETTINGS)}<br>${esc(p.nick)}</li>` });
   }
   $('pair-list').innerHTML = rows.sort((x, y) => y.s - x.s).map(r => r.html).join('');
 }
@@ -238,7 +272,7 @@ function pairCard(title, a, b, s) {
   return `<div class="block pair-card">
     <h3>${title}</h3>
     <p class="who">${CHARACTERS[a.type].emoji} ${esc(a.name)} ↔ ${CHARACTERS[b.type].emoji} ${esc(b.name)}</p>
-    <p class="pscore">${s}점 · ${grade(s)} · ${esc(p.nick)}</p>
+    <p class="pscore">${s}점 · ${grade(s, SETTINGS)} · ${esc(p.nick)}</p>
     <p>${esc(p.text)}</p>
     <p class="activity">같이 해 보세요: ${esc(p.activity)}<br>주의: ${esc(p.caution)}</p>
     <p class="q">서로에게 물어보세요: ${esc(p.question)}</p>
@@ -248,7 +282,7 @@ function pairCard(title, a, b, s) {
 /* ---------- 이벤트 ---------- */
 function bind() {
   $('btn-start').onclick = startQuiz;
-  $('btn-mine').onclick = () => { const t = getMine(); if (t) { history.replaceState(null, '', `${baseUrl()}?type=${t}`); renderResult(t, false); } };
+  $('btn-mine').onclick = () => { const t = getMine(); if (t) { history.replaceState(null, '', `${baseUrl()}?type=${t}`); renderResult(t, false, getRatios()); } };
   $('btn-team-from-start').onclick = () => openTeam();
   $('choice-a').onclick = () => pick('a');
   $('choice-b').onclick = () => pick('b');
@@ -299,9 +333,46 @@ function route() {
   const fromHash = decodeTeam(location.hash);
   if (fromHash.length) { openTeam(fromHash); return; }
   const shared = parseType(new URLSearchParams(location.search).get('type'));
-  if (shared) { renderResult(shared, shared !== getMine()); return; }
+  if (shared) {
+    const mine = shared === getMine();
+    renderResult(shared, !mine, mine ? getRatios() : null);
+    return;
+  }
   goStart();
 }
 
-bind();
-route();
+/* ---------- CSV 불러오기 ---------- */
+function showErrors(lead, list) {
+  $('err-lead').textContent = lead;
+  $('err-list').innerHTML = list.map(e => `<li>${esc(e)}</li>`).join('');
+  show('sc-error');
+}
+
+async function boot() {
+  const texts = {};
+  const failed = [];
+  await Promise.all(CONTENT_FILES.map(async f => {
+    try {
+      const res = await fetch(`content/${f}.csv`, { cache: 'no-cache' });
+      if (!res.ok) throw new Error(String(res.status));
+      texts[f] = await res.text();
+    } catch {
+      failed.push(`content/${f}.csv`);
+    }
+  }));
+  if (failed.length) {
+    showErrors('글 파일을 불러오지 못했어요. 인터넷 주소(서버)로 열었는지, 파일 이름이 맞는지 확인해 주세요. (index.html 파일을 바로 열면 동작하지 않아요)', failed);
+    return;
+  }
+  const { content, errors } = buildContent(texts);
+  if (errors.length) {
+    showErrors('글 파일에 고칠 곳이 있어요. 아래 위치를 엑셀에서 고친 뒤 다시 올려 주세요.', errors);
+    return;
+  }
+  ({ QUESTIONS, CHARACTERS, TEMPS, TEMP_PAIRS, TEAM_TYPES, AXIS_COMMENTS, SETTINGS } = content);
+  $('start-lead').textContent = `질문 ${QUESTIONS.length}개에 답하면 나와 닮은 동물 캐릭터와, 나와 성향이 닮은 성경 인물을 알려 줘요. 조원들 결과를 모으면 우리 조 궁합도 볼 수 있어요.`;
+  bind();
+  route();
+}
+
+boot();
