@@ -63,3 +63,10 @@ test('sources.csv parses without errors', () => {
   const r = parseSources(readFileSync(new URL('../content/sources.csv', import.meta.url), 'utf8'));
   assert.deepEqual(r.errors, []);
 });
+
+test('ground rules use 리더, never 조장, and have all 9 fields', () => {
+  assert.ok(!texts.ground_rules.includes('조장'));
+  assert.equal(content.RULES.fields.length, 9);
+  assert.ok(content.RULES.intro.length > 0);
+  assert.ok(content.RULES.fields.every(f => f.title && f.emoji));
+});

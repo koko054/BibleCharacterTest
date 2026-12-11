@@ -41,6 +41,12 @@ export function validTexts() {
     settings: csv([
       ['key', 'value', '설명'],
       ['sn_same', '10', 'S/N 같을 때']
+    ]),
+    ground_rules: '# 주석\n' + csv([
+      ['key', 'emoji', 'title', 'placeholder', 'chips'],
+      ['intro', '', '소개 제목', '소개', ''],
+      ...['goal', 'meet', 'roles', 'secret', 'prayer', 'disagree', 'hurt', 'absent', 'own']
+        .map((k, i) => [k, '✨', 't' + k, 'p' + k, i === 0 ? 'c1| c2 ||' : ''])
     ])
   };
 }

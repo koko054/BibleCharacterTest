@@ -20,8 +20,30 @@ test('parseCSV ignores trailing empty columns Excel adds', () => {
   assert.deepEqual(r.rows[0].cells, { a: '1', b: '2' });
 });
 
-test('CONTENT_FILES lists the 7 csv files', () => {
-  assert.deepEqual(CONTENT_FILES, ['questions', 'characters', 'temperaments', 'temp_pairs', 'team_types', 'axis_comments', 'settings']);
+test('CONTENT_FILES lists the 8 csv files', () => {
+  assert.deepEqual(CONTENT_FILES, ['questions', 'characters', 'temperaments', 'temp_pairs', 'team_types', 'axis_comments', 'settings', 'ground_rules']);
+});
+
+const RULE_ORDER = ['goal', 'meet', 'roles', 'secret', 'prayer', 'disagree', 'hurt', 'absent', 'own'];
+
+test('ground rules build in screen order with chips split by |', () => {
+  const { content, errors } = buildContent(validTexts());
+  assert.deepEqual(errors, []);
+  assert.deepEqual(content.RULES.fields.map(f => f.key), RULE_ORDER);
+  assert.deepEqual(content.RULES.fields[0], { key: 'goal', emoji: '✨', title: 'tgoal', placeholder: 'pgoal', chips: ['c1', 'c2'] });
+  assert.deepEqual(content.RULES.fields[1].chips, []);
+  assert.equal(content.RULES.intro, '소개');
+});
+
+test('ground rules: unknown key, missing key, duplicate key, empty title are reported', () => {
+  const t = validTexts();
+  const unknown = buildContent({ ...t, ground_rules: t.ground_rules.replace('\nmeet,', '\nmeat,') }).errors;
+  assert.ok(unknown.some(e => e.includes('ground_rules.csv') && e.includes('meat')), unknown.join('|'));
+  assert.ok(unknown.some(e => e.includes('ground_rules.csv') && e.includes('meet')), unknown.join('|'));
+  const dup = buildContent({ ...t, ground_rules: t.ground_rules.replace('\nmeet,', '\ngoal,') }).errors;
+  assert.ok(dup.some(e => e.includes('ground_rules.csv') && e.includes('goal') && e.includes('두 번')), dup.join('|'));
+  const noTitle = buildContent(withCell(t, 'ground_rules', 3, 'title', '')).errors;
+  assert.ok(noTitle.some(e => e.includes('ground_rules.csv') && e.includes('title')), noTitle.join('|'));
 });
 
 test('valid fixture builds without errors', () => {

@@ -1,6 +1,6 @@
 // content/*.csv 를 읽어 화면에서 쓰는 데이터로 조립하고 검증한다. 브라우저와 테스트가 함께 쓴다.
 
-export const CONTENT_FILES = ['questions', 'characters', 'temperaments', 'temp_pairs', 'team_types', 'axis_comments', 'settings'];
+export const CONTENT_FILES = ['questions', 'characters', 'temperaments', 'temp_pairs', 'team_types', 'axis_comments', 'settings', 'ground_rules'];
 
 export const DEFAULT_SETTINGS = {
   pair_base: 72, sn_same: 10, tf_same: 5, ei_diff: 5, jp_same: 4, jp_diff: 2, same_type: 89,
@@ -16,6 +16,8 @@ const TEMP_PAIR_KEYS = [];
 for (let i = 0; i < 4; i++) for (let j = i; j < 4; j++) TEMP_PAIR_KEYS.push(`${TEMP_CODES[i]}-${TEMP_CODES[j]}`);
 const TEAM_CODES = ['ARK', 'BALANCE', 'NF', 'NT', 'SJ', 'SP'];
 const LETTERS = 'EISNTFJP'.split('');
+// 그라운드 룰 항목 (화면 순서). intro 는 맨 위 설명 문단
+const RULE_FIELDS = ['goal', 'meet', 'roles', 'secret', 'prayer', 'disagree', 'hurt', 'absent', 'own'];
 const AXIS_OF = { E: 'E/I', I: 'E/I', S: 'S/N', N: 'S/N', T: 'T/F', F: 'T/F', J: 'J/P', P: 'J/P' };
 
 /* ---------- CSV ---------- */
@@ -225,7 +227,32 @@ export function buildContent(texts) {
     }
   }
 
-  return { content: { QUESTIONS, CHARACTERS, TEMPS, TEMP_PAIRS, TEAM_TYPES, AXIS_COMMENTS, SETTINGS }, errors };
+  // ground_rules: key 는 소문자 그대로, chips 는 | 로 나눔
+  const RULES = { intro: '', fields: [] };
+  const gr = read('ground_rules', ['key', 'emoji', 'title', 'placeholder', 'chips']);
+  if (gr) {
+    const valid = ['intro', ...RULE_FIELDS];
+    const seen = {};
+    for (const row of gr.rows) {
+      const key = row.cells.key;
+      if (!valid.includes(key)) {
+        errors.push(`${gr.where(row)}: key 값 '${key}'은(는) 쓸 수 없어요 (가능한 값: ${valid.join(', ')})`);
+        continue;
+      }
+      if (seen[key]) { errors.push(`${gr.where(row)}: ${key}가 두 번 나와요`); continue; }
+      seen[key] = true;
+      if (key === 'intro') { if (gr.need(row, ['placeholder'])) RULES.intro = row.cells.placeholder; continue; }
+      if (!gr.need(row, ['emoji', 'title'])) continue;
+      seen[key] = {
+        key, emoji: row.cells.emoji, title: row.cells.title, placeholder: row.cells.placeholder,
+        chips: row.cells.chips.split('|').map(c => c.trim()).filter(Boolean)
+      };
+    }
+    for (const k of valid) if (!seen[k]) errors.push(`content/ground_rules.csv: ${k} 줄이 없어요`);
+    RULES.fields = RULE_FIELDS.map(k => seen[k]).filter(f => f && typeof f === 'object');
+  }
+
+  return { content: { QUESTIONS, CHARACTERS, TEMPS, TEMP_PAIRS, TEAM_TYPES, AXIS_COMMENTS, SETTINGS, RULES }, errors };
 }
 
 /* ---------- 구글 시트 소스 ---------- */
