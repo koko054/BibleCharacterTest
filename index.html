@@ -131,16 +131,27 @@
     <h1 class="page-title">우리 조 궁합</h1>
     <p class="lead">조원 이름과 캐릭터를 넣으면 바로 궁합이 나와요. 조원은 2명부터 12명까지 넣을 수 있어요.</p>
 
-    <label class="field">
-      <span>조 이름 (선택)</span>
-      <input id="team-name" maxlength="20" placeholder="예: 3조, 사랑방">
-    </label>
-    <div id="members" class="members"></div>
-    <button class="btn small" id="btn-add">+ 조원 추가</button>
+    <details class="team-edit" id="team-edit" open>
+      <summary>조원 고치기</summary>
+      <label class="field">
+        <span>조 이름 (선택)</span>
+        <input id="team-name" maxlength="20" placeholder="예: 3조, 사랑방">
+      </label>
+      <div id="members" class="members"></div>
+      <button class="btn small" id="btn-add">+ 조원 추가</button>
+    </details>
 
     <div id="team-empty" class="empty">캐릭터를 고른 조원이 2명 이상이면 궁합이 나타나요.</div>
 
-    <div id="team-result" hidden>
+    <nav class="steps" id="steps" aria-label="진행 단계">
+      <button data-step="1"><b>1</b>궁합</button>
+      <button data-step="2"><b>2</b>알아가기</button>
+      <button data-step="3"><b>3</b>약속 정하기</button>
+      <button data-step="4"><b>4</b>약속 카드</button>
+    </nav>
+
+    <!-- ① 궁합 -->
+    <div class="step" id="step-1" hidden>
       <div id="team-capture" class="capture">
         <div class="team-head">
           <p class="eyebrow" id="team-title"></p>
@@ -157,8 +168,9 @@
       </div>
 
       <div class="block">
-        <h3>기질 분포</h3>
-        <div id="temp-bars" class="bars"></div>
+        <h3>기질 지도</h3>
+        <p class="hint">우리 조에 있는 힘과 비어 있는 힘이에요.</p>
+        <div id="temp-map" class="temp-map"></div>
       </div>
       <div class="block">
         <h3>성향 밸런스</h3>
@@ -168,17 +180,36 @@
         <h3>우리 조 주의보</h3>
         <ul class="warns" id="team-warns"></ul>
       </div>
+
+      <div class="actions">
+        <button class="btn" id="btn-save-team" data-needs-canvas>조 결과 이미지 저장</button>
+        <button class="btn" id="btn-copy-team">조 링크 복사</button>
+      </div>
+      <div class="step-nav"><span></span><button class="btn primary" data-go="2">서로 알아가기 →</button></div>
+    </div>
+
+    <!-- ② 서로 알아가기 -->
+    <div class="step" id="step-2" hidden>
+      <div class="block talk-guide">
+        <h3>이제 조끼리 이야기해 봐요</h3>
+        <ol>
+          <li>한 사람씩 돌아가며 내 캐릭터와 「나에게 이렇게 물어봐 주세요」 질문을 소개해요</li>
+          <li>아래 짝 카드의 「서로에게 물어보세요」로 이야기를 나눠요</li>
+          <li>다음 단계에서 1년 동안 지킬 우리 조 약속을 함께 정해요</li>
+        </ol>
+      </div>
+      <div class="block">
+        <h3>우리 조원 소개</h3>
+        <div id="member-cards" class="member-cards"></div>
+      </div>
       <div id="pair-highlights"></div>
       <details class="block all-pairs">
         <summary>모든 짝 궁합 보기</summary>
         <ul id="pair-list"></ul>
       </details>
-
-      <div class="actions">
-        <button class="btn primary" id="btn-copy-team">조 링크 복사</button>
-        <button class="btn" id="btn-save-team" data-needs-canvas>조 결과 이미지 저장</button>
-      </div>
+      <div class="step-nav"><button class="btn ghost" data-go="1">← 궁합</button><button class="btn primary" data-go="3">약속 정하기 →</button></div>
     </div>
+
     <button class="link-btn" id="btn-home">처음으로</button>
   </section>
 

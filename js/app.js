@@ -19,6 +19,8 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 let answers = [];
 let cur = 0;
 let members = [];
+let step = 1;          // 우리 조 화면의 현재 단계 (1 궁합, 2 알아가기, 3 약속 정하기, 4 약속 카드)
+let teamReady = false; // 캐릭터를 고른 조원이 2명 이상인지
 
 function getMine() {
   try { return parseType(localStorage.getItem(STORE_KEY)); } catch { return null; }
@@ -219,9 +221,25 @@ function openTeam(fromHash, teamName = '') {
     const mine = getMine();
     members = [{ name: mine ? getName() : '', type: mine || '' }, { name: '', type: '' }];
   }
+  // 링크로 들어오면 결과가 바로 보이게 조원 입력을 접어 둔다
+  $('team-edit').open = !(fromHash && fromHash.length >= 2);
+  step = 1;
   renderMembers();
   renderTeam();
   show('sc-team');
+  goStep(step, false);
+}
+
+// 단계 이동: 단계 표시 갱신, 그 단계만 보이기
+function goStep(n, scroll = true) {
+  step = n;
+  document.querySelectorAll('#steps [data-step]').forEach(b => {
+    b.disabled = !teamReady;
+    b.classList.toggle('on', teamReady && Number(b.dataset.step) === step);
+    if (teamReady && Number(b.dataset.step) === step) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+  });
+  document.querySelectorAll('#sc-team .step').forEach(el => { el.hidden = !teamReady || el.id !== `step-${step}`; });
+  if (scroll && teamReady) $('steps').scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
 
 function renderMembers() {
@@ -249,10 +267,10 @@ function renderTeam() {
   const hashed = members.filter(m => m.type).map(m => ({ name: m.name.trim(), type: m.type }));
   history.replaceState(null, '', hashed.length ? `${baseUrl()}#${encodeTeam(hashed, $('team-name').value)}` : baseUrl());
 
-  const enough = active.length >= 2;
-  $('team-empty').hidden = enough;
-  $('team-result').hidden = !enough;
-  if (!enough) return;
+  teamReady = active.length >= 2;
+  $('team-empty').hidden = teamReady;
+  goStep(step, false);
+  if (!teamReady) return;
 
   const types = active.map(m => m.type);
   const score = teamScore(types, SETTINGS);
@@ -268,12 +286,24 @@ function renderTeam() {
   $('team-type-text').textContent = tt.text;
   $('team-type-activity').textContent = `추천 활동: ${tt.activity}`;
 
-  const tc = Object.fromEntries(TEMP_ORDER.map(k => [k, 0]));
-  types.forEach(t => tc[temperament(t)]++);
-  $('temp-bars').innerHTML = TEMP_ORDER.map(k => `
-    <div class="bar"><span>${TEMPS[k].emoji} ${esc(TEMPS[k].name)}</span>
-      <div class="track"><i style="width:${(tc[k] / types.length) * 100}%;background:${TEMPS[k].color}"></i></div>
-      <span>${tc[k]}</span></div>`).join('');
+  // 기질 지도: 4칸, 칸마다 그 기질 조원 이름표. 아무도 없으면 점선 + 비어 있어요
+  $('temp-map').innerHTML = TEMP_ORDER.map(k => {
+    const who = active.filter(m => temperament(m.type) === k);
+    return `<div class="temp-cell${who.length ? '' : ' empty'}" style="--tc:${esc(TEMPS[k].color)}">
+      <div class="temp-name">${esc(TEMPS[k].emoji)} ${esc(TEMPS[k].name)}</div>
+      ${who.length ? who.map(m => `<span class="temp-who">${CHARACTERS[m.type].emoji} ${esc(m.name)}</span>`).join('') : '<span class="temp-none">비어 있어요</span>'}
+    </div>`;
+  }).join('');
+
+  // 조원 소개 카드
+  $('member-cards').innerHTML = active.map(m => {
+    const c = CHARACTERS[m.type];
+    return `<div class="member-card">
+      <p class="mc-head"><span class="e">${esc(c.emoji)}</span><b>${esc(m.name)}</b> · ${esc(c.title)}</p>
+      <div class="chips">${c.roles.map(r => `<span class="chip">${esc(r)}</span>`).join('')}</div>
+      <p class="mc-ask">「${esc(c.askMe[0])}」</p>
+    </div>`;
+  }).join('');
 
   const ac = axisCounts(types);
   $('axis-bars').innerHTML = [['E', 'I', '외향', '내향'], ['S', 'N', '현실', '상상'], ['T', 'F', '논리', '감성'], ['J', 'P', '계획', '즉흥']]
@@ -352,6 +382,14 @@ function bind() {
   $('btn-copy-team').onclick = () => copyText(location.href, '조 링크를 복사했어요! 단톡방에 붙여 넣어 보세요.');
   $('btn-save-team').onclick = () => saveImage($('team-capture'), 'our-group.png');
   $('btn-home').onclick = goStart;
+  $('steps').addEventListener('click', e => {
+    const b = e.target.closest('[data-step]');
+    if (b && !b.disabled) goStep(Number(b.dataset.step));
+  });
+  $('sc-team').addEventListener('click', e => {
+    const b = e.target.closest('[data-go]');
+    if (b) goStep(Number(b.dataset.go));
+  });
   $('btn-add').onclick = () => {
     if (members.length >= MAX_MEMBERS) return;
     members.push({ name: '', type: '' });

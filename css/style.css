@@ -196,3 +196,46 @@ input, select {
 body { word-break: keep-all; overflow-wrap: anywhere; }
 .axis-row { grid-template-columns: 72px 1fr 72px; }
 .axis-row > span { white-space: nowrap; font-size: 13px; }
+
+/* 우리 조: 조원 고치기 접이식 */
+.team-edit { margin-top: 12px; }
+.team-edit > summary { font-family: var(--display); font-size: 18px; cursor: pointer; min-height: 40px; display: flex; align-items: center; }
+
+/* 우리 조: 단계 표시 */
+.steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 22px 0 4px; scroll-margin-top: 12px; }
+.steps button {
+  display: grid; justify-items: center; gap: 2px; min-height: 58px; padding: 6px 2px;
+  font-family: var(--display); font-size: 14px; white-space: nowrap; cursor: pointer;
+  background: var(--paper); border: var(--line); border-radius: 14px;
+}
+.steps button b {
+  width: 24px; height: 24px; display: grid; place-items: center; font-weight: 400;
+  border: 2px solid var(--ink); border-radius: 50%; background: var(--sky);
+}
+.steps button.on { background: var(--sun); box-shadow: 3px 3px 0 var(--ink); }
+.steps button:disabled { opacity: .4; cursor: not-allowed; }
+.step-nav { display: flex; justify-content: space-between; gap: 10px; margin-top: 24px; }
+.step-nav .btn { flex: 1; }
+.step-nav span { flex: 1; }
+.hint { font-size: 14px; opacity: .8; }
+
+/* ① 기질 지도 */
+.temp-map { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.temp-cell {
+  border: 3px solid var(--tc); border-radius: 16px; padding: 10px; text-align: center;
+  display: grid; gap: 6px; align-content: start; background: color-mix(in srgb, var(--tc) 18%, white);
+}
+.temp-cell.empty { border-style: dashed; border-color: var(--ink); background: var(--paper); opacity: .7; }
+.temp-name { font-family: var(--display); font-size: 16px; }
+.temp-who { background: var(--paper); border: 2px solid var(--ink); border-radius: 10px; padding: 2px 8px; font-size: 14px; }
+.temp-none { font-size: 14px; }
+
+/* ② 서로 알아가기 */
+.talk-guide { background: #FFF9E6; }
+.talk-guide ol { margin: 0; padding-left: 22px; display: grid; gap: 6px; }
+.member-cards { display: grid; gap: 12px; }
+.member-card { border-top: 1.5px dashed var(--ink); padding-top: 10px; }
+.member-card:first-child { border-top: 0; padding-top: 0; }
+.mc-head { margin-bottom: 6px; }
+.mc-head .e { font-size: 24px; vertical-align: middle; margin-right: 4px; }
+.mc-ask { margin: 8px 0 0; background: var(--sun); border: var(--line); border-radius: 16px 16px 16px 4px; padding: 6px 12px; font-size: 15px; }
