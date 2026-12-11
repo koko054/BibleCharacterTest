@@ -4,7 +4,7 @@ import {
   TYPES, scoreAnswers, parseType, cleanName, temperament, pairScore, grade, topMatches,
   pairKey, teamScore, teamType, missingTemps, axisCounts, axisComments,
   bestAndWorst, encodeTeam, decodeTeam, decodeTeamName, subType,
-  RULE_KEYS, RULE_MAX, ROLE_MAX, decodeTeamRulesValue, encodeRules, decodeRules, appendChip
+  RULE_KEYS, RULE_MAX, ROLE_MAX, decodeTeamRulesValue, decodeTeamSlots, encodeRules, decodeRules, appendChip
 } from '../js/logic.js';
 import { DEFAULT_SETTINGS } from '../js/content.js';
 
@@ -261,4 +261,20 @@ test('appendChip with a comma separator for one-line fields dedupes and keeps wo
   assert.equal(appendChip('리더', '간식', 40, ', '), '리더, 간식');
   assert.equal(appendChip('리더, 간식', '간식', 40, ', '), '리더, 간식');
   assert.equal(appendChip('리더,간식 ', '리더', 40, ', '), '리더,간식 ');
+});
+
+test('decodeTeamSlots keeps a null where a member could not be read, so roles stay aligned', () => {
+  assert.deepEqual(decodeTeamSlots('team=a:XXXX,b:ISTJ,%E0%A4%A:ENFP,c:INTP'),
+    [null, { name: 'b', type: 'ISTJ' }, null, { name: 'c', type: 'INTP' }]);
+  assert.deepEqual(decodeTeamSlots('garbage'), []);
+  assert.deepEqual(decodeTeam('team=a:XXXX,b:ISTJ'), [{ name: 'b', type: 'ISTJ' }]);
+});
+
+test('lengths count like the browser maxlength (UTF-16), never splitting an emoji', async () => {
+  assert.equal(appendChip('가'.repeat(198), '🙏'), '가'.repeat(198));
+  assert.equal(appendChip('가'.repeat(197), '🙏'), '가'.repeat(197) + '\n🙏');
+  const d = await decodeRules(await encodeRules({ goal: '가'.repeat(199) + '🙏🙏', roles: ['🙏'.repeat(30)] }));
+  assert.equal(d.goal, '가'.repeat(199));
+  assert.ok(d.goal.length <= RULE_MAX);
+  assert.equal(d.roles[0], '🙏'.repeat(20));
 });

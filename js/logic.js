@@ -184,7 +184,12 @@ export const RULE_KEYS = ['goal', 'meet', 'secret', 'prayer', 'disagree', 'hurt'
 export const RULE_MAX = 200;
 export const ROLE_MAX = 40;
 
-const clip = (s, max) => [...String(s ?? '')].slice(0, max).join('');
+// 글자 수는 입력칸 maxlength 와 같은 방식(UTF-16)으로 센다. 이모지를 반으로 자르지 않음
+const clip = (s, max) => {
+  let t = String(s ?? '').slice(0, max);
+  if (/[\uD800-\uDBFF]$/.test(t)) t = t.slice(0, -1);
+  return t;
+};
 
 function cleanRules(r) {
   const out = { v: 1 };
@@ -237,23 +242,24 @@ export function appendChip(text, chip, max = RULE_MAX, sep = '\n') {
   const t = String(text ?? '');
   if (t.split(sep.trim() || '\n').some(part => part.trim() === chip)) return t;
   const next = t.trim() ? `${t.replace(/\s+$/, '')}${sep}${chip}` : chip;
-  return [...next].length > max ? t : next;
+  return next.length > max ? t : next;
 }
 
-export function decodeTeam(hash) {
+// 링크의 조원 칸을 순서대로 읽는다. 못 읽은 칸은 null 로 남겨, 역할(rules.roles)과 순서가 어긋나지 않게 한다
+export function decodeTeamSlots(hash) {
   const s = String(hash || '').replace(/^#/, '');
   if (!s.startsWith('team=')) return [];
   const body = s.slice(5).split('&')[0];
   if (!body) return [];
-  const out = [];
-  for (const part of body.split(',')) {
+  return body.split(',').map(part => {
     const k = part.lastIndexOf(':');
-    if (k < 0) continue;
+    if (k < 0) return null;
     const type = parseType(part.slice(k + 1));
-    if (!type) continue;
-    let name;
-    try { name = decodeURIComponent(part.slice(0, k)); } catch { continue; }
-    out.push({ name, type });
-  }
-  return out;
+    if (!type) return null;
+    try { return { name: decodeURIComponent(part.slice(0, k)), type }; } catch { return null; }
+  });
+}
+
+export function decodeTeam(hash) {
+  return decodeTeamSlots(hash).filter(Boolean);
 }

@@ -1,7 +1,7 @@
 import {
   TYPES, TEMP_ORDER, scoreAnswers, parseType, temperament, pairScore, grade, topMatches,
   pairKey, teamScore, teamType, missingTemps, axisCounts, axisComments, bestAndWorst,
-  encodeTeam, decodeTeam, decodeTeamName, subType, cleanName,
+  encodeTeam, decodeTeamSlots, decodeTeamName, subType, cleanName,
   RULE_KEYS, RULE_MAX, ROLE_MAX, decodeTeamRulesValue, encodeRules, decodeRules, appendChip
 } from './logic.js';
 import { CONTENT_FILES, parseSources, chooseContent } from './content.js';
@@ -431,19 +431,22 @@ function withFreshUrl(fn) {
 }
 
 // 링크로 열기: 약속 내용을 풀어 넣고, 약속이 있으면 ④부터
-async function openTeamFromLink(list, teamName, rulesValue) {
+// slots: 링크의 조원 칸 순서 그대로 (못 읽은 칸은 null). 역할은 이 순서로 맞춘다
+async function openTeamFromLink(slots, teamName, rulesValue) {
+  const list = slots.filter(Boolean);
   rules = {};
   let broken = false;
   if (rulesValue) {
     const d = await decodeRules(rulesValue);
     if (d) {
       RULE_KEYS.forEach(k => { if (d[k]) rules[k] = d[k]; });
-      (d.roles || []).forEach((r, i) => { if (list[i]) list[i].role = r; });
+      (d.roles || []).forEach((r, i) => { if (slots[i]) slots[i].role = r; });
     } else broken = true;
   }
   openTeam(list, teamName);
   if (broken) toast('약속 내용을 읽지 못했어요');
-  if (rulesFilled()) goStep(4, false);
+  // 캐릭터를 고른 조원이 2명 미만이면 단계가 안 보이므로 ①에 그대로 둔다
+  if (teamReady && rulesFilled()) goStep(4, false);
 }
 
 function pairCard(title, a, b, s) {
@@ -553,8 +556,8 @@ function bind() {
 
 /* ---------- 시작 라우팅 ---------- */
 function route() {
-  const fromHash = decodeTeam(location.hash);
-  if (fromHash.length) { openTeamFromLink(fromHash, decodeTeamName(location.hash), decodeTeamRulesValue(location.hash)); return; }
+  const slots = decodeTeamSlots(location.hash);
+  if (slots.some(Boolean)) { openTeamFromLink(slots, decodeTeamName(location.hash), decodeTeamRulesValue(location.hash)); return; }
   const params = new URLSearchParams(location.search);
   const shared = parseType(params.get('type'));
   if (shared) {
