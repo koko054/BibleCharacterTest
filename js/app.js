@@ -64,7 +64,18 @@ async function copyText(text, okMsg) {
 async function saveImage(el, filename) {
   if (!window.html2canvas) return;
   try {
-    const canvas = await window.html2canvas(el, { backgroundColor: '#DCEEFF', scale: 2, useCORS: true });
+    const canvas = await window.html2canvas(el, {
+      backgroundColor: '#DCEEFF', scale: 2, useCORS: true,
+      onclone: doc => {
+        // html2canvas 는 복사본을 그리는데, 거기서 도장 애니메이션이 처음부터 다시 시작돼
+        // 기울고 흐린 중간 모습이 찍힘 → 애니메이션을 끔.
+        // 또 번짐 없는 그림자(4px 4px 0)를 카드 안쪽에 검은 판으로 잘못 그림 → 그림자를 끔.
+        const st = doc.createElement('style');
+        st.textContent = '.stamp { animation: none !important; } '
+          + '#result-capture, #result-capture *, #team-capture, #team-capture * { box-shadow: none !important; }';
+        doc.head.appendChild(st);
+      },
+    });
     const a = document.createElement('a');
     a.href = canvas.toDataURL('image/png');
     a.download = filename;
