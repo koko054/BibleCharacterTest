@@ -1,0 +1,201 @@
+// content/*.csv 를 읽어 화면에서 쓰는 데이터로 조립하고 검증한다. 브라우저와 테스트가 함께 쓴다.
+
+export const CONTENT_FILES = ['questions', 'characters', 'temperaments', 'temp_pairs', 'team_types', 'axis_comments', 'settings'];
+
+export const DEFAULT_SETTINGS = {
+  pair_base: 72, sn_same: 10, tf_same: 5, ei_diff: 5, jp_same: 4, jp_diff: 2, same_type: 89,
+  grade_1: 93, grade_2: 87, grade_3: 81,
+  team_diversity_bonus: 1.5, team_min: 70, team_max: 99,
+  sub_threshold: 0.6
+};
+
+const TYPES = ['ISTJ', 'ISFJ', 'INFJ', 'INTJ', 'ISTP', 'ISFP', 'INFP', 'INTP',
+  'ESTP', 'ESFP', 'ENFP', 'ENTP', 'ESTJ', 'ESFJ', 'ENFJ', 'ENTJ'];
+const TEMP_CODES = ['NF', 'NT', 'SJ', 'SP'];
+const TEMP_PAIR_KEYS = [];
+for (let i = 0; i < 4; i++) for (let j = i; j < 4; j++) TEMP_PAIR_KEYS.push(`${TEMP_CODES[i]}-${TEMP_CODES[j]}`);
+const TEAM_CODES = ['ARK', 'BALANCE', 'NF', 'NT', 'SJ', 'SP'];
+const LETTERS = 'EISNTFJP'.split('');
+const AXIS_OF = { E: 'E/I', I: 'E/I', S: 'S/N', N: 'S/N', T: 'T/F', F: 'T/F', J: 'J/P', P: 'J/P' };
+
+/* ---------- CSV ---------- */
+function splitRecords(text) {
+  const records = [];
+  let field = '', record = [], inQuotes = false, line = 1, startLine = 1;
+  const s = text.replace(/^﻿/, '');
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (s[i + 1] === '"') { field += '"'; i++; } else inQuotes = false;
+      } else {
+        if (ch === '\n') line++;
+        field += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      record.push(field); field = '';
+    } else if (ch === '\r') {
+      // CRLF 의 \r 은 무시
+    } else if (ch === '\n') {
+      record.push(field); records.push({ line: startLine, values: record });
+      field = ''; record = []; line++; startLine = line;
+    } else {
+      field += ch;
+    }
+  }
+  if (field !== '' || record.length) { record.push(field); records.push({ line: startLine, values: record }); }
+  return records;
+}
+
+export function parseCSV(text) {
+  const records = splitRecords(String(text || ''))
+    .map(r => ({ line: r.line, values: r.values.map(v => v.replace(/\r/g, '').trim()) }))
+    .filter(r => r.values.some(v => v !== '') && !r.values[0].startsWith('#'));
+  if (!records.length) return { header: [], rows: [] };
+  const header = records[0].values.slice();
+  while (header.length && header[header.length - 1] === '') header.pop();
+  const rows = records.slice(1).map(r => {
+    const cells = {};
+    header.forEach((h, i) => { cells[h] = r.values[i] ?? ''; });
+    return { line: r.line, cells };
+  });
+  return { header, rows };
+}
+
+/* ---------- 조립 + 검증 ---------- */
+function makeReader(file, text, errors, columns) {
+  const { header, rows } = parseCSV(text);
+  const missing = columns.filter(c => !header.includes(c));
+  if (missing.length) {
+    errors.push(`content/${file}.csv: 첫 줄(제목 줄)에 ${missing.join(', ')} 칸이 없어요`);
+    return null;
+  }
+  const where = row => `content/${file}.csv ${row.line}번째 줄`;
+  const need = (row, cols) => {
+    const empty = cols.filter(c => !row.cells[c]);
+    if (empty.length) { errors.push(`${where(row)}: ${empty.join(', ')} 칸이 비어 있어요`); return false; }
+    return true;
+  };
+  return { rows, where, need };
+}
+
+function keyed(file, reader, keyCol, validKeys, errors, build) {
+  const out = {};
+  if (!reader) return out;
+  for (const row of reader.rows) {
+    const key = row.cells[keyCol].toUpperCase();
+    if (!validKeys.includes(key)) {
+      errors.push(`${reader.where(row)}: ${keyCol} 값 '${row.cells[keyCol]}'은(는) 쓸 수 없어요 (가능한 값: ${validKeys.join(', ')})`);
+      continue;
+    }
+    if (out[key]) { errors.push(`${reader.where(row)}: ${key}가 두 번 나와요`); continue; }
+    const v = build(row);
+    if (v) out[key] = v;
+  }
+  for (const k of validKeys) {
+    if (!out[k] && !reader.rows.some(r => r.cells[keyCol].toUpperCase() === k)) {
+      errors.push(`content/${file}.csv: ${k} 줄이 없어요`);
+    }
+  }
+  return out;
+}
+
+export function buildContent(texts) {
+  const errors = [];
+  for (const f of CONTENT_FILES) {
+    if (typeof texts[f] !== 'string') errors.push(`content/${f}.csv 파일이 없어요`);
+  }
+  const read = (file, cols) => (typeof texts[file] === 'string' ? makeReader(file, texts[file], errors, cols) : null);
+
+  // questions
+  const QUESTIONS = [];
+  const qCols = ['emoji', 'question', 'a_text', 'a_letter', 'b_text', 'b_letter', 'weight'];
+  const qr = read('questions', qCols);
+  if (qr) {
+    const before = errors.length;
+    for (const row of qr.rows) {
+      if (!qr.need(row, qCols.filter(c => c !== 'weight'))) continue;
+      const a = row.cells.a_letter.toUpperCase(), b = row.cells.b_letter.toUpperCase();
+      if (!AXIS_OF[a] || !AXIS_OF[b] || AXIS_OF[a] !== AXIS_OF[b] || a === b) {
+        errors.push(`${qr.where(row)}: a_letter(${a})와 b_letter(${b})는 같은 축의 서로 다른 글자여야 해요 (E/I, S/N, T/F, J/P)`);
+        continue;
+      }
+      const wRaw = row.cells.weight;
+      const weight = wRaw === '' ? 1 : Number(wRaw);
+      if (!Number.isFinite(weight) || weight <= 0) {
+        errors.push(`${qr.where(row)}: weight는 0보다 큰 숫자여야 해요 (지금 값: ${wRaw})`);
+        continue;
+      }
+      QUESTIONS.push({ emo: row.cells.emoji, q: row.cells.question, a: { t: row.cells.a_text, v: a }, b: { t: row.cells.b_text, v: b }, weight });
+    }
+    // 행 오류가 있으면 먼저 그것부터 고치게 하고, 축 검사는 건너뛴다
+    if (errors.length === before) for (const axis of ['E/I', 'S/N', 'T/F', 'J/P']) {
+      if (!QUESTIONS.some(q => AXIS_OF[q.a.v] === axis)) errors.push(`content/questions.csv: ${axis} 축 문항이 하나도 없어요`);
+    }
+  }
+
+  // characters
+  const cCols = ['type', 'animal', 'emoji', 'title', 'color', 'summary', 'shine1', 'shine2', 'shine3', 'role1', 'role2', 'role3',
+    'prayer', 'ask1', 'ask2', 'person', 'person_why', 'reading', 'verse_ref', 'verse_gist'];
+  const cr = read('characters', cCols);
+  const CHARACTERS = keyed('characters', cr, 'type', TYPES, errors, row => {
+    if (!cr.need(row, cCols.filter(c => c !== 'role3'))) return null;
+    const x = row.cells;
+    if (/["“”]/.test(x.verse_gist)) {
+      errors.push(`${cr.where(row)}: verse_gist는 따옴표 없이 우리 말 요약으로 써 주세요`);
+      return null;
+    }
+    return {
+      animal: x.animal, emoji: x.emoji, title: x.title, color: x.color, summary: x.summary,
+      shine: [x.shine1, x.shine2, x.shine3], roles: [x.role1, x.role2, x.role3].filter(Boolean),
+      prayer: x.prayer, askMe: [x.ask1, x.ask2],
+      person: x.person, personWhy: x.person_why, reading: x.reading, verse: { ref: x.verse_ref, gist: x.verse_gist }
+    };
+  });
+
+  // temperaments
+  const tCols = ['code', 'name', 'emoji', 'color', 'missing'];
+  const tr = read('temperaments', tCols);
+  const TEMPS = keyed('temperaments', tr, 'code', TEMP_CODES, errors, row =>
+    tr.need(row, tCols) ? { name: row.cells.name, emoji: row.cells.emoji, color: row.cells.color, missing: row.cells.missing } : null);
+
+  // temp_pairs
+  const pCols = ['pair', 'nick', 'text', 'activity', 'caution', 'question'];
+  const pr = read('temp_pairs', pCols);
+  const TEMP_PAIRS = keyed('temp_pairs', pr, 'pair', TEMP_PAIR_KEYS, errors, row =>
+    pr.need(row, pCols) ? { nick: row.cells.nick, text: row.cells.text, activity: row.cells.activity, caution: row.cells.caution, question: row.cells.question } : null);
+
+  // team_types
+  const yCols = ['code', 'name', 'emoji', 'tag', 'text', 'activity'];
+  const yr = read('team_types', yCols);
+  const TEAM_TYPES = keyed('team_types', yr, 'code', TEAM_CODES, errors, row =>
+    yr.need(row, yCols) ? { name: row.cells.name, emoji: row.cells.emoji, tag: row.cells.tag, text: row.cells.text, activity: row.cells.activity } : null);
+
+  // axis_comments
+  const ar = read('axis_comments', ['letter', 'comment']);
+  const AXIS_COMMENTS = keyed('axis_comments', ar, 'letter', LETTERS, errors, row =>
+    ar.need(row, ['letter', 'comment']) ? row.cells.comment : null);
+
+  // settings
+  const SETTINGS = { ...DEFAULT_SETTINGS };
+  const sr = read('settings', ['key', 'value']);
+  if (sr) {
+    for (const row of sr.rows) {
+      const key = row.cells.key;
+      if (!(key in DEFAULT_SETTINGS)) {
+        errors.push(`${sr.where(row)}: '${key}'는 모르는 설정 이름이에요 (content/README.md 참고)`);
+        continue;
+      }
+      const v = Number(row.cells.value);
+      if (row.cells.value === '' || !Number.isFinite(v)) {
+        errors.push(`${sr.where(row)}: ${key} 값은 숫자여야 해요 (지금 값: ${row.cells.value})`);
+        continue;
+      }
+      SETTINGS[key] = v;
+    }
+  }
+
+  return { content: { QUESTIONS, CHARACTERS, TEMPS, TEMP_PAIRS, TEAM_TYPES, AXIS_COMMENTS, SETTINGS }, errors };
+}

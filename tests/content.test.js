@@ -1,0 +1,107 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { parseCSV, buildContent, CONTENT_FILES, DEFAULT_SETTINGS } from '../js/content.js';
+import { validTexts, withCell } from './fixture.js';
+
+test('parseCSV handles BOM, CRLF, quotes, embedded newline, comments and empty rows', () => {
+  const r = parseCSV('﻿# 설명\r\na,b\r\n"x, ""y""",2\r\n"줄\n바꿈",3\r\n,,\r\n');
+  assert.deepEqual(r.header, ['a', 'b']);
+  assert.equal(r.rows.length, 2);
+  assert.equal(r.rows[0].cells.a, 'x, "y"');
+  assert.equal(r.rows[0].cells.b, '2');
+  assert.equal(r.rows[0].line, 3);
+  assert.equal(r.rows[1].cells.a, '줄\n바꿈');
+  assert.equal(r.rows[1].line, 4);
+});
+
+test('parseCSV ignores trailing empty columns Excel adds', () => {
+  const r = parseCSV('a,b,,\n1,2,,\n');
+  assert.deepEqual(r.header, ['a', 'b']);
+  assert.deepEqual(r.rows[0].cells, { a: '1', b: '2' });
+});
+
+test('CONTENT_FILES lists the 7 csv files', () => {
+  assert.deepEqual(CONTENT_FILES, ['questions', 'characters', 'temperaments', 'temp_pairs', 'team_types', 'axis_comments', 'settings']);
+});
+
+test('valid fixture builds without errors', () => {
+  const { content, errors } = buildContent(validTexts());
+  assert.deepEqual(errors, []);
+  assert.equal(content.QUESTIONS.length, 4);
+  assert.equal(content.QUESTIONS[0].weight, 1);
+  assert.equal(content.QUESTIONS[2].weight, 1.5);
+  assert.deepEqual(content.QUESTIONS[1].a, { t: 'a', v: 'N' });
+  const c = content.CHARACTERS.ENFP;
+  assert.equal(c.person, '인물ENFP');
+  assert.equal(c.personWhy, '이유');
+  assert.deepEqual(c.shine, ['s1', 's2', 's3']);
+  assert.deepEqual(c.roles, ['r1', 'r2']);
+  assert.deepEqual(c.askMe, ['q1', 'q2']);
+  assert.deepEqual(c.verse, { ref: '창세기 1:1', gist: '요약 구절' });
+  assert.equal(content.TEMPS.NF.name, '공감러');
+  assert.equal(content.TEMP_PAIRS['NF-SJ'].nick, 'n');
+  assert.equal(content.TEAM_TYPES.ARK.name, 'n');
+  assert.equal(content.AXIS_COMMENTS.P, 'cP');
+  assert.deepEqual(content.SETTINGS, DEFAULT_SETTINGS);
+});
+
+test('question letters must be opposite letters of the same axis, with line number', () => {
+  const { errors } = buildContent(withCell(validTexts(), 'questions', 0, 'b_letter', 'S'));
+  assert.equal(errors.length, 1);
+  assert.ok(errors[0].startsWith('content/questions.csv 3번째 줄'), errors[0]);
+});
+
+test('weight must be a positive number', () => {
+  for (const w of ['0', '-1', 'abc']) {
+    const { errors } = buildContent(withCell(validTexts(), 'questions', 1, 'weight', w));
+    assert.equal(errors.length, 1, w);
+    assert.match(errors[0], /weight/);
+  }
+});
+
+test('missing or duplicate character types are reported', () => {
+  const t = validTexts();
+  const noEnfp = { ...t, characters: t.characters.split('\n').filter(l => !l.startsWith('ENFP,')).join('\n') };
+  assert.ok(buildContent(noEnfp).errors.some(e => e.includes('ENFP')));
+  const dupLine = t.characters.split('\n').find(l => l.startsWith('ISTJ,'));
+  const dup = { ...t, characters: t.characters + dupLine + '\n' };
+  assert.ok(buildContent(dup).errors.some(e => e.includes('ISTJ')));
+});
+
+test('required character field empty is reported', () => {
+  const { errors } = buildContent(withCell(validTexts(), 'characters', 0, 'title', ''));
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /title/);
+});
+
+test('temp pair key must be in alphabetical order', () => {
+  const t = validTexts();
+  const bad = { ...t, temp_pairs: t.temp_pairs.replace('NF-SJ,', 'SJ-NF,') };
+  assert.ok(buildContent(bad).errors.length >= 1);
+});
+
+test('verse_gist must not contain quotes', () => {
+  const t = validTexts();
+  const bad = { ...t, characters: t.characters.replace('요약 구절', '"""인용"""') };
+  assert.ok(buildContent(bad).errors.some(e => e.includes('verse_gist')));
+});
+
+test('settings override defaults and must be numbers', () => {
+  const t = validTexts();
+  const ok = { ...t, settings: 'key,value,설명\nsn_same,12,\n' };
+  const r = buildContent(ok);
+  assert.deepEqual(r.errors, []);
+  assert.equal(r.content.SETTINGS.sn_same, 12);
+  assert.equal(r.content.SETTINGS.pair_base, 72);
+  const bad = { ...t, settings: 'key,value,설명\nsn_same,열,\n' };
+  assert.equal(buildContent(bad).errors.length, 1);
+  const unknown = { ...t, settings: 'key,value,설명\nfoo,1,\n' };
+  assert.equal(buildContent(unknown).errors.length, 1);
+});
+
+test('missing file text is reported', () => {
+  const t = validTexts();
+  delete t.settings;
+  const { errors } = buildContent(t);
+  assert.ok(errors.includes('content/settings.csv 파일이 없어요'));
+});
