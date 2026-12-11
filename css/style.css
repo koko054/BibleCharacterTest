@@ -239,3 +239,20 @@ body { word-break: keep-all; overflow-wrap: anywhere; }
 .mc-head { margin-bottom: 6px; }
 .mc-head .e { font-size: 24px; vertical-align: middle; margin-right: 4px; }
 .mc-ask { margin: 8px 0 0; background: var(--sun); border: var(--line); border-radius: 16px 16px 16px 4px; padding: 6px 12px; font-size: 15px; }
+
+/* ③ 약속 정하기 */
+.rules-intro { background: #FFF9E6; }
+.rule-title { display: block; font-family: var(--display); font-size: 18px; margin-bottom: 8px; }
+.rule textarea {
+  font: inherit; color: var(--ink); width: 100%; min-height: 64px; padding: 8px 12px; resize: vertical;
+  border: var(--line); border-radius: 12px; background: var(--paper);
+}
+.rule-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.rchip {
+  font-size: 14px; min-height: 34px; padding: 4px 10px; cursor: pointer; text-align: left;
+  background: var(--paper); border: 2px dashed var(--ink); border-radius: 12px;
+}
+.rchip:active { background: var(--sun); }
+.role-row { padding: 10px 0; border-top: 1.5px dashed var(--ink); }
+.role-row:first-of-type { border-top: 0; padding-top: 0; }
+.role-row label { display: block; font-family: var(--display); margin-bottom: 4px; }

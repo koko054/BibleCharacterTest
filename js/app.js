@@ -1,12 +1,13 @@
 import {
   TYPES, TEMP_ORDER, scoreAnswers, parseType, temperament, pairScore, grade, topMatches,
   pairKey, teamScore, teamType, missingTemps, axisCounts, axisComments, bestAndWorst,
-  encodeTeam, decodeTeam, decodeTeamName, subType, cleanName
+  encodeTeam, decodeTeam, decodeTeamName, subType, cleanName,
+  RULE_KEYS, RULE_MAX, ROLE_MAX, decodeTeamRulesValue, encodeRules, decodeRules, appendChip
 } from './logic.js';
 import { CONTENT_FILES, parseSources, chooseContent } from './content.js';
 
 // content/*.csv 에서 불러와 채워지는 데이터
-let QUESTIONS, CHARACTERS, TEMPS, TEMP_PAIRS, TEAM_TYPES, AXIS_COMMENTS, SETTINGS;
+let QUESTIONS, CHARACTERS, TEMPS, TEMP_PAIRS, TEAM_TYPES, AXIS_COMMENTS, SETTINGS, RULES;
 
 const MAX_MEMBERS = 12;
 const STORE_KEY = 'bct.mine';
@@ -21,6 +22,8 @@ let cur = 0;
 let members = [];
 let step = 1;          // 우리 조 화면의 현재 단계 (1 궁합, 2 알아가기, 3 약속 정하기, 4 약속 카드)
 let teamReady = false; // 캐릭터를 고른 조원이 2명 이상인지
+let rules = {};        // 그라운드 룰 (RULE_KEYS). 역할은 조원 객체의 role 에
+let ownExtras = [];    // '우리 조만의 규칙' 추천에 덧붙일 주의보·추천 활동
 
 function getMine() {
   try { return parseType(localStorage.getItem(STORE_KEY)); } catch { return null; }
@@ -103,6 +106,7 @@ const charLabel = t => `${CHARACTERS[t].emoji} ${CHARACTERS[t].animal} (${t})`;
 
 /* ---------- 시작 ---------- */
 function goStart() {
+  cancelSync();
   history.replaceState(null, '', baseUrl());
   $('btn-mine').hidden = !getMine();
   $('tester-name').value = getName();
@@ -264,8 +268,7 @@ function renderTeam() {
   const active = members
     .map((m, i) => ({ name: displayName(m, i), type: m.type }))
     .filter(m => m.type);
-  const hashed = members.filter(m => m.type).map(m => ({ name: m.name.trim(), type: m.type }));
-  history.replaceState(null, '', hashed.length ? `${baseUrl()}#${encodeTeam(hashed, $('team-name').value)}` : baseUrl());
+  syncUrl(true);
 
   teamReady = active.length >= 2;
   $('team-empty').hidden = teamReady;
@@ -313,6 +316,7 @@ function renderTeam() {
       <span>${ac[b]} ${lb}</span></div>`).join('');
 
   const warns = [...missingTemps(types).map(k => TEMPS[k].missing), ...axisComments(types).map(k => AXIS_COMMENTS[k])];
+  ownExtras = [...warns, tt.activity];
   $('warn-block').hidden = warns.length === 0;
   $('team-warns').innerHTML = warns.map(w => `<li>${esc(w)}</li>`).join('');
 
@@ -332,6 +336,74 @@ function renderTeam() {
     rows.push({ s, html: `<li><b>${CHARACTERS[a.type].emoji} ${esc(a.name)} ↔ ${CHARACTERS[b.type].emoji} ${esc(b.name)}</b> · ${s}점 ${grade(s, SETTINGS)}<br>${esc(p.nick)}</li>` });
   }
   $('pair-list').innerHTML = rows.sort((x, y) => y.s - x.s).map(r => r.html).join('');
+  renderRulesForm();
+}
+
+/* ---------- ③ 약속 정하기 ---------- */
+const chipBtn = (attrs, text) => `<button type="button" class="rchip" ${attrs} data-chip="${esc(text)}">${esc(text)}</button>`;
+const uniq = list => [...new Set(list.filter(Boolean))];
+
+function renderRulesForm() {
+  $('rules-intro').textContent = RULES.intro;
+  $('rules-form').innerHTML = RULES.fields.map(f => {
+    const title = `${esc(f.emoji)} ${esc(f.title)}`;
+    if (f.key === 'roles') {
+      const rows = members.map((m, i) => {
+        if (!m.type) return '';
+        const c = CHARACTERS[m.type];
+        return `<div class="role-row">
+          <label for="role-${i}">${esc(c.emoji)} ${esc(displayName(m, i))}</label>
+          <input id="role-${i}" data-role="${i}" maxlength="${ROLE_MAX}" placeholder="${esc(f.placeholder)}" value="${esc(m.role || '')}">
+          <div class="rule-chips">${uniq([...c.roles, ...f.chips]).map(t => chipBtn(`data-chip-role="${i}"`, t)).join('')}</div>
+        </div>`;
+      }).join('');
+      return `<div class="block rule"><p class="rule-title">${title}</p>${rows}</div>`;
+    }
+    const chips = f.key === 'own' ? uniq([...f.chips, ...ownExtras]) : f.chips;
+    return `<div class="block rule">
+      <label class="rule-title" for="rule-${f.key}">${title}</label>
+      <textarea id="rule-${f.key}" data-rule="${f.key}" maxlength="${RULE_MAX}" rows="2" placeholder="${esc(f.placeholder)}">${esc(rules[f.key] || '')}</textarea>
+      <div class="rule-chips">${chips.map(t => chipBtn(`data-chip-rule="${f.key}"`, t)).join('')}</div>
+    </div>`;
+  }).join('');
+}
+
+function rulesFilled() {
+  return RULE_KEYS.some(k => (rules[k] || '').trim()) || members.some(m => m.type && (m.role || '').trim());
+}
+
+/* ---------- 조 링크 (주소) 갱신 ---------- */
+// 입력할 때마다 0.4초 모아서 주소를 바꾼다. 압축이 비동기라 마지막 요청만 반영
+let syncTimer = null, syncSeq = 0;
+function syncUrl(soon = false) {
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(writeUrl, soon ? 0 : 400);
+}
+function cancelSync() { clearTimeout(syncTimer); syncSeq++; }
+async function writeUrl() {
+  const seq = ++syncSeq;
+  const typed = members.filter(m => m.type);
+  const hashed = typed.map(m => ({ name: m.name.trim(), type: m.type }));
+  const value = hashed.length ? await encodeRules({ ...rules, roles: typed.map(m => m.role || '') }) : '';
+  if (seq !== syncSeq) return;
+  history.replaceState(null, '', hashed.length ? `${baseUrl()}#${encodeTeam(hashed, $('team-name').value, value)}` : baseUrl());
+}
+async function flushUrl() { clearTimeout(syncTimer); await writeUrl(); }
+
+// 링크로 열기: 약속 내용을 풀어 넣고, 약속이 있으면 ④부터
+async function openTeamFromLink(list, teamName, rulesValue) {
+  rules = {};
+  let broken = false;
+  if (rulesValue) {
+    const d = await decodeRules(rulesValue);
+    if (d) {
+      RULE_KEYS.forEach(k => { if (d[k]) rules[k] = d[k]; });
+      (d.roles || []).forEach((r, i) => { if (list[i]) list[i].role = r; });
+    } else broken = true;
+  }
+  openTeam(list, teamName);
+  if (broken) toast('약속 내용을 읽지 못했어요');
+  if (rulesFilled()) goStep(4, false);
 }
 
 function pairCard(title, a, b, s) {
@@ -379,7 +451,24 @@ function bind() {
     const n = e.currentTarget.dataset.name;
     saveImage($('result-capture'), n ? `${n}-bible-animal.png` : 'my-bible-animal.png');
   };
-  $('btn-copy-team').onclick = () => copyText(location.href, '조 링크를 복사했어요! 단톡방에 붙여 넣어 보세요.');
+  $('btn-copy-team').onclick = async () => { await flushUrl(); copyText(location.href, '조 링크를 복사했어요! 단톡방에 붙여 넣어 보세요.'); };
+  $('rules-form').addEventListener('input', e => {
+    const t = e.target;
+    if (t.dataset.rule) rules[t.dataset.rule] = t.value;
+    else if (t.dataset.role) members[Number(t.dataset.role)].role = t.value;
+    else return;
+    syncUrl();
+  });
+  $('rules-form').addEventListener('click', e => {
+    const b = e.target.closest('[data-chip]');
+    if (!b) return;
+    const role = b.dataset.chipRole, key = b.dataset.chipRule;
+    const field = role !== undefined ? $(`role-${role}`) : $(`rule-${key}`);
+    const next = appendChip(field.value, b.dataset.chip, role !== undefined ? ROLE_MAX : RULE_MAX);
+    if (next === field.value) { if (!field.value.includes(b.dataset.chip)) toast('글자 수가 넘쳐서 넣지 못했어요'); return; }
+    field.value = next;
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  });
   $('btn-save-team').onclick = () => saveImage($('team-capture'), 'our-group.png');
   $('btn-home').onclick = goStart;
   $('steps').addEventListener('click', e => {
@@ -420,7 +509,7 @@ function bind() {
 /* ---------- 시작 라우팅 ---------- */
 function route() {
   const fromHash = decodeTeam(location.hash);
-  if (fromHash.length) { openTeam(fromHash, decodeTeamName(location.hash)); return; }
+  if (fromHash.length) { openTeamFromLink(fromHash, decodeTeamName(location.hash), decodeTeamRulesValue(location.hash)); return; }
   const params = new URLSearchParams(location.search);
   const shared = parseType(params.get('type'));
   if (shared) {
@@ -504,7 +593,7 @@ async function boot() {
   }
   const problems = [...sources.errors, ...chosen.sheetErrors];
   if (problems.length) console.warn('[content] 구글 시트 대신 저장소 파일을 사용합니다:', problems);
-  ({ QUESTIONS, CHARACTERS, TEMPS, TEMP_PAIRS, TEAM_TYPES, AXIS_COMMENTS, SETTINGS } = chosen.content);
+  ({ QUESTIONS, CHARACTERS, TEMPS, TEMP_PAIRS, TEAM_TYPES, AXIS_COMMENTS, SETTINGS, RULES } = chosen.content);
   $('start-lead').textContent = `질문 ${QUESTIONS.length}개에 답하면 나와 닮은 동물 캐릭터와, 나와 성향이 닮은 성경 인물을 알려 줘요. 조원들 결과를 모으면 우리 조 궁합도 볼 수 있어요.`;
   bind();
   if (new URLSearchParams(location.search).has('check')) { showCheck(chosen.source, problems); return; }
