@@ -402,7 +402,7 @@ function renderTeam() {
       <span>${ac[b]} ${lb}</span></div>`).join('');
 
   const warns = [...missingTemps(types).map(k => TEMPS[k].missing), ...axisComments(types).map(k => AXIS_COMMENTS[k])];
-  ownExtras = [...warns, tt.activity];
+  ownExtras = [...warns, tt.activity].map(s => s.replace(/\s*\n\s*/g, ' '));  // 칩은 한 줄로
   $('warn-block').hidden = warns.length === 0;
   $('team-warns').innerHTML = warns.map(w => `<li>${esc(w)}</li>`).join('');
 

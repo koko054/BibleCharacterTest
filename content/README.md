@@ -20,6 +20,10 @@
 - 주석이 아닌 첫 줄은 **제목 줄**(칸 이름)이에요. 제목 줄의 칸 이름은 바꾸거나 지우지 마세요.
 - `type`, `code`, `pair`, `letter`, `key`처럼 "바꾸지 마세요"라고 적힌 칸은 값을 그대로 두고 옆 칸의 글만 고치세요.
 - 칸 안에서 줄을 바꿔도 되고 쉼표·따옴표를 써도 돼요 (엑셀이 알아서 처리해요).
+- **긴 글 칸은 줄바꿈이 화면에도 보여요.** 줄을 바꾸고 싶은 곳에 `\n` 을 적거나, 셀 안에서 줄바꿈(구글 시트 Ctrl+Enter, 엑셀 Alt+Enter)하세요. 적용되는 칸:
+  questions `question` · characters `summary`, `prayer`, `person_why`, `verse_gist` · temperaments `missing` ·
+  temp_pairs `text`, `activity`, `caution`, `question` · team_types `text`, `activity` · axis_comments `comment` · ground_rules `intro` 줄의 `placeholder`.
+  그 밖의 짧은 칸(제목, 이름, 보기 문장 등)에 적은 `\n` 은 글자 그대로 보여요.
 - 이모지는 그대로 붙여 넣으면 돼요.
 
 ## 파일별 칸 설명
@@ -70,7 +74,7 @@
 | `emoji` | 이름표 가운데 큰 그림 |
 | `title` | 이름표의 캐릭터 이름 (예: 일단 뛰어드는 펭귄) |
 | `color` | 이름표 윗부분과 그림 배경색 (`#9CD3F0` 같은 색 코드) |
-| `summary` | 이름표 아래 총평 (3~4문장, 과장 OK). 줄을 바꾸려면 `\n` 을 적거나 셀 안에서 줄바꿈(구글 시트 Ctrl+Enter, 엑셀 Alt+Enter)하세요 |
+| `summary` | 이름표 아래 총평 (3~4문장, 과장 OK). 줄바꿈은 위 공통 규칙 참고 |
 | `shine1`~`shine3` | "이럴 때 빛나요" 3개 |
 | `role1`~`role3` | "소그룹에서 맡으면 좋은 역할" (`role3`은 비워도 돼요) |
 | `prayer` | "○○은 이렇게 기도해요" 유머 기도문 |

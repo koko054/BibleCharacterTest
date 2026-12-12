@@ -239,3 +239,29 @@ test('character summary turns a typed \\n into a line break', () => {
   assert.deepEqual(errors, []);
   assert.equal(content.CHARACTERS.ISTJ.summary, '첫 줄\n둘째 줄');
 });
+
+test('a typed \\n becomes a line break in every long text column', () => {
+  let t = validTexts();
+  t = withCell(t, 'questions', 0, 'question', 'q\\n1');
+  t = withCell(t, 'characters', 0, 'prayer', 'p\\n1');
+  t = withCell(t, 'characters', 0, 'person_why', 'w\\n1');
+  t = withCell(t, 'characters', 0, 'verse_gist', 'g\\n1');
+  t = withCell(t, 'temperaments', 0, 'missing', 'm\\n1');
+  for (const col of ['text', 'activity', 'caution', 'question']) t = withCell(t, 'temp_pairs', 0, col, col + '\\n1');
+  for (const col of ['text', 'activity']) t = withCell(t, 'team_types', 0, col, col + '\\n1');
+  t = withCell(t, 'axis_comments', 0, 'comment', 'c\\n1');
+  t = withCell(t, 'ground_rules', 0, 'placeholder', 'i\\n1');
+  const { content: c, errors } = buildContent(t);
+  assert.deepEqual(errors, []);
+  assert.equal(c.QUESTIONS[0].q, 'q\n1');
+  assert.equal(c.CHARACTERS.ISTJ.prayer, 'p\n1');
+  assert.equal(c.CHARACTERS.ISTJ.personWhy, 'w\n1');
+  assert.equal(c.CHARACTERS.ISTJ.verse.gist, 'g\n1');
+  assert.equal(c.TEMPS.NF.missing, 'm\n1');
+  assert.deepEqual(['text', 'activity', 'caution', 'question'].map(k => c.TEMP_PAIRS['NF-NF'][k]),
+    ['text\n1', 'activity\n1', 'caution\n1', 'question\n1']);
+  assert.equal(c.TEAM_TYPES.ARK.text, 'text\n1');
+  assert.equal(c.TEAM_TYPES.ARK.activity, 'activity\n1');
+  assert.equal(c.AXIS_COMMENTS.E, 'c\n1');
+  assert.equal(c.RULES.intro, 'i\n1');
+});

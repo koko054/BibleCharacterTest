@@ -20,6 +20,9 @@ const LETTERS = 'EISNTFJP'.split('');
 const RULE_FIELDS = ['goal', 'meet', 'roles', 'secret', 'prayer', 'disagree', 'hurt', 'absent', 'own'];
 const AXIS_OF = { E: 'E/I', I: 'E/I', S: 'S/N', N: 'S/N', T: 'T/F', F: 'T/F', J: 'J/P', P: 'J/P' };
 
+// 긴 글 칸에 적은 \n (역슬래시+n) 은 줄바꿈으로 바꾼다. 셀 안의 실제 줄바꿈은 그대로 둔다
+const br = s => String(s).replace(/\\n/g, '\n');
+
 /* ---------- CSV ---------- */
 function splitRecords(text) {
   const records = [];
@@ -154,7 +157,7 @@ export function buildContent(texts) {
         errors.push(`${qr.where(row)}: 선택지에 ${x}와 ${y}가 둘 다 한 번 이상 있어야 해요`);
         continue;
       }
-      QUESTIONS.push({ emo: cell('emoji'), q: cell('question'), axis: x + y, choices });
+      QUESTIONS.push({ emo: cell('emoji'), q: br(cell('question')), axis: x + y, choices });
     }
     // 행 오류가 있으면 먼저 그것부터 고치게 하고, 축 검사는 건너뛴다
     if (errors.length === before) for (const axis of ['E/I', 'S/N', 'T/F', 'J/P']) {
@@ -174,10 +177,10 @@ export function buildContent(texts) {
       return null;
     }
     return {
-      animal: x.animal, emoji: x.emoji, title: x.title, color: x.color, summary: x.summary.replace(/\\n/g, '\n'),  // 칸에 적은 \n 은 줄바꿈
+      animal: x.animal, emoji: x.emoji, title: x.title, color: x.color, summary: br(x.summary),
       shine: [x.shine1, x.shine2, x.shine3], roles: [x.role1, x.role2, x.role3].filter(Boolean),
-      prayer: x.prayer, askMe: [x.ask1, x.ask2],
-      person: x.person, personWhy: x.person_why, reading: x.reading, verse: { ref: x.verse_ref, gist: x.verse_gist }
+      prayer: br(x.prayer), askMe: [x.ask1, x.ask2],
+      person: x.person, personWhy: br(x.person_why), reading: x.reading, verse: { ref: x.verse_ref, gist: br(x.verse_gist) }
     };
   });
 
@@ -185,24 +188,24 @@ export function buildContent(texts) {
   const tCols = ['code', 'name', 'emoji', 'color', 'missing'];
   const tr = read('temperaments', tCols);
   const TEMPS = keyed('temperaments', tr, 'code', TEMP_CODES, errors, row =>
-    tr.need(row, tCols) ? { name: row.cells.name, emoji: row.cells.emoji, color: row.cells.color, missing: row.cells.missing } : null);
+    tr.need(row, tCols) ? { name: row.cells.name, emoji: row.cells.emoji, color: row.cells.color, missing: br(row.cells.missing) } : null);
 
   // temp_pairs
   const pCols = ['pair', 'nick', 'text', 'activity', 'caution', 'question'];
   const pr = read('temp_pairs', pCols);
   const TEMP_PAIRS = keyed('temp_pairs', pr, 'pair', TEMP_PAIR_KEYS, errors, row =>
-    pr.need(row, pCols) ? { nick: row.cells.nick, text: row.cells.text, activity: row.cells.activity, caution: row.cells.caution, question: row.cells.question } : null);
+    pr.need(row, pCols) ? { nick: row.cells.nick, text: br(row.cells.text), activity: br(row.cells.activity), caution: br(row.cells.caution), question: br(row.cells.question) } : null);
 
   // team_types
   const yCols = ['code', 'name', 'emoji', 'tag', 'text', 'activity'];
   const yr = read('team_types', yCols);
   const TEAM_TYPES = keyed('team_types', yr, 'code', TEAM_CODES, errors, row =>
-    yr.need(row, yCols) ? { name: row.cells.name, emoji: row.cells.emoji, tag: row.cells.tag, text: row.cells.text, activity: row.cells.activity } : null);
+    yr.need(row, yCols) ? { name: row.cells.name, emoji: row.cells.emoji, tag: row.cells.tag, text: br(row.cells.text), activity: br(row.cells.activity) } : null);
 
   // axis_comments
   const ar = read('axis_comments', ['letter', 'comment']);
   const AXIS_COMMENTS = keyed('axis_comments', ar, 'letter', LETTERS, errors, row =>
-    ar.need(row, ['letter', 'comment']) ? row.cells.comment : null);
+    ar.need(row, ['letter', 'comment']) ? br(row.cells.comment) : null);
 
   // settings
   const SETTINGS = { ...DEFAULT_SETTINGS };
@@ -241,7 +244,7 @@ export function buildContent(texts) {
       }
       if (seen[key]) { errors.push(`${gr.where(row)}: ${key}가 두 번 나와요`); continue; }
       seen[key] = true;
-      if (key === 'intro') { if (gr.need(row, ['placeholder'])) RULES.intro = row.cells.placeholder; continue; }
+      if (key === 'intro') { if (gr.need(row, ['placeholder'])) RULES.intro = br(row.cells.placeholder); continue; }
       if (!gr.need(row, ['emoji', 'title'])) continue;
       seen[key] = {
         key, emoji: row.cells.emoji, title: row.cells.title, placeholder: row.cells.placeholder,

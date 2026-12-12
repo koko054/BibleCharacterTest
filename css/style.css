@@ -297,3 +297,6 @@ body { word-break: keep-all; overflow-wrap: anywhere; }
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2s; } }
+
+/* 글 파일에서 \n 이나 셀 줄바꿈을 넣은 긴 글은 줄을 바꿔 보여 준다 */
+#q-text, .prayer, #res-person-why, #res-verse-gist, .warns li, .pair-card p, .type-card p, #rules-intro { white-space: pre-line; }
