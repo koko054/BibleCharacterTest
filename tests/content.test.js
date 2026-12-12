@@ -232,3 +232,10 @@ test('chooseContent falls back when a sheet could not be fetched', () => {
   assert.equal(r.source, 'local');
   assert.ok(r.sheetErrors.some(e => e.includes('characters')));
 });
+
+test('character summary turns a typed \\n into a line break', () => {
+  const t = withCell(validTexts(), 'characters', 0, 'summary', '첫 줄\\n둘째 줄');
+  const { content, errors } = buildContent(t);
+  assert.deepEqual(errors, []);
+  assert.equal(content.CHARACTERS.ISTJ.summary, '첫 줄\n둘째 줄');
+});

@@ -174,7 +174,7 @@ export function buildContent(texts) {
       return null;
     }
     return {
-      animal: x.animal, emoji: x.emoji, title: x.title, color: x.color, summary: x.summary,
+      animal: x.animal, emoji: x.emoji, title: x.title, color: x.color, summary: x.summary.replace(/\\n/g, '\n'),  // 칸에 적은 \n 은 줄바꿈
       shine: [x.shine1, x.shine2, x.shine3], roles: [x.role1, x.role2, x.role3].filter(Boolean),
       prayer: x.prayer, askMe: [x.ask1, x.ask2],
       person: x.person, personWhy: x.person_why, reading: x.reading, verse: { ref: x.verse_ref, gist: x.verse_gist }

@@ -115,7 +115,7 @@ button { font: inherit; color: inherit; }
 .nick { font-family: var(--display); font-size: 18px; margin: 4px 0 12px; }
 .badges { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 .badge { border: var(--line); border-radius: 99px; padding: 2px 12px; font-size: 14px; background: var(--paper); }
-.summary { margin-top: 18px; font-size: 16px; }
+.summary { margin-top: 18px; font-size: 16px; white-space: pre-line; }
 .stamp { animation: stamp .45s cubic-bezier(.2, 1.6, .4, 1) both; }
 @keyframes stamp { from { transform: scale(1.35) rotate(-6deg); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .stamp { animation: none; } .btn, .choice, .progress i { transition: none; } }
